@@ -1,0 +1,128 @@
+# Infraestrutura local do motor de detecção de fraude.
+# Todas as imagens têm versão fixa (nunca `latest`) para o ambiente ser reproduzível.
+# Credenciais abaixo são só de desenvolvimento; podem ser sobrescritas por variáveis
+# de ambiente ou por um arquivo .env na raiz (que fica fora do git).
+
+name: motor-deteccao-fraude
+
+services:
+
+  # Kafka em modo KRaft, nó único (broker + controller no mesmo processo, sem ZooKeeper).
+  kafka:
+    image: apache/kafka:3.9.2
+    container_name: mdf-kafka
+    ports:
+      - "9092:9092"   # acesso a partir do host (aplicação rodando com ./mvnw)
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # HOST: para clientes no host; INTERNAL: para outros containers da rede do compose
+      KAFKA_LISTENERS: HOST://0.0.0.0:9092,INTERNAL://0.0.0.0:29092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: HOST://localhost:9092,INTERNAL://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: HOST:PLAINTEXT,INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      # Nó único: fator de replicação 1 em tudo (em produção seria 3)
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Tópicos são criados explicitamente pelo kafka-init; evita tópicos criados por engano
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_NUM_PARTITIONS: 1
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+
+  # Job de inicialização: cria os tópicos e termina. Não tem healthcheck porque não
+  # fica rodando; o "sucesso" dele é sair com código 0 (ver `docker compose ps -a`).
+  kafka-init:
+    image: apache/kafka:3.9.2
+    container_name: mdf-kafka-init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      BOOTSTRAP_SERVERS: kafka:29092
+      TRANSACTIONS_PARTITIONS: ${TRANSACTIONS_PARTITIONS:-12}
+    volumes:
+      - ./infra/kafka/create-topics.sh:/create-topics.sh:ro
+    entrypoint: ["/bin/bash", "/create-topics.sh"]
+    restart: "no"
+
+  redis:
+    image: redis:7.4.12-alpine
+    container_name: mdf-redis
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  postgres:
+    image: postgres:16.16-alpine
+    container_name: mdf-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: fraude
+      POSTGRES_USER: ${POSTGRES_USER:-fraude}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fraude}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d fraude"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Grafana + Loki + Tempo + Prometheus + OpenTelemetry Collector numa imagem só.
+  # Bom para desenvolvimento; em produção cada peça seria um serviço gerenciado.
+  otel-lgtm:
+    image: grafana/otel-lgtm:0.41.2
+    container_name: mdf-otel-lgtm
+    ports:
+      - "3000:3000"   # Grafana (usuário/senha padrão: admin/admin)
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP (usado pela aplicação)
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:3000/api/health > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+
+  # A aplicação em container. Fica num profile separado para que `docker compose up -d`
+  # suba só a infraestrutura (e a aplicação rode com ./mvnw ou pelo VS Code).
+  # Para subir tudo: docker compose --profile app up -d --build
+  app:
+    profiles: ["app"]
+    build: .
+    container_name: mdf-app
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      REDIS_HOST: redis
+      POSTGRES_HOST: postgres
+      OTLP_ENDPOINT: http://otel-lgtm:4318
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+volumes:
+  redis-data:
+  postgres-data:

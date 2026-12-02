@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://motorfraude.com/contracts/transaction-event.schema.json",
+  "title": "TransactionEvent",
+  "description": "Evento de transação publicado no tópico `transactions`. Chave da mensagem: customerId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "transactionId",
+    "customerId",
+    "amount",
+    "currency",
+    "merchantId",
+    "merchantCategory",
+    "channel",
+    "timestamp"
+  ],
+  "properties": {
+    "transactionId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identificador único da transação; usado para idempotência."
+    },
+    "customerId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identificador do cliente; também é a chave de particionamento."
+    },
+    "amount": {
+      "type": "string",
+      "pattern": "^[0-9]+(\\.[0-9]{1,4})?$",
+      "description": "Valor da transação como string decimal, para evitar perda de precisão de ponto flutuante."
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "description": "Código de moeda ISO 4217 (ex.: BRL, USD)."
+    },
+    "merchantId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "merchantCategory": {
+      "type": "string",
+      "pattern": "^[0-9]{4}$",
+      "description": "MCC (Merchant Category Code), 4 dígitos."
+    },
+    "channel": {
+      "type": "string",
+      "enum": ["CARD_PRESENT", "ECOMMERCE", "MOBILE", "ATM", "PIX"],
+      "description": "Canal de origem da transação."
+    },
+    "deviceId": {
+      "type": ["string", "null"],
+      "description": "Identificador do dispositivo, quando disponível."
+    },
+    "location": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["lat", "lon"],
+      "properties": {
+        "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+        "lon": { "type": "number", "minimum": -180, "maximum": 180 }
+      }
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Momento da transação em ISO 8601 com fuso (ex.: 2026-11-27T18:30:00Z)."
+    }
+  }
+}

@@ -1,0 +1,179 @@
+# Configuração base. Os valores apontam para o docker-compose.yml e podem ser
+# sobrescritos por variáveis de ambiente (ex.: KAFKA_BOOTSTRAP_SERVERS).
+# Perfil padrão: dev. Em produção, ative o perfil prod (SPRING_PROFILES_ACTIVE=prod).
+
+spring:
+  application:
+    name: motor-deteccao-fraude
+  profiles:
+    default: dev
+
+  # Virtual threads (Java 21) para o Tomcat, @Async e listeners do Kafka
+  threads:
+    virtual:
+      enabled: true
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: motor-deteccao-fraude
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      # Timeout curto: o Redis responde em menos de 1 ms. Se demorar 100 ms, é melhor
+      # falhar e degradar (avaliar só regras sem estado) do que estourar o SLO de 500 ms.
+      timeout: 100ms
+      connect-timeout: 500ms
+
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/fraude
+    username: ${POSTGRES_USER:fraude}
+    password: ${POSTGRES_PASSWORD:fraude}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      # O schema é responsabilidade do Flyway; o Hibernate só valida.
+      ddl-auto: validate
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+# Configuração própria do motor (classe FraudeProperties).
+fraude:
+  topics:
+    transactions: transactions
+    transactions-dlq: transactions-dlq
+    rules: rules
+    alerts: fraud-alerts
+    alerts-dlq: fraud-alerts-dlq
+  # Deduplicação rápida no Redis. TTL de 2 h = janela realista de reentrega de um produtor.
+  # A conta de memória (≈58 milhões de chaves, ≈5 GB no pico) está no plano; a garantia
+  # final não depende do TTL, e sim do UNIQUE no Postgres.
+  dedup-ttl: PT2H
+  # Maior janela de velocidade que uma regra pode pedir; o Redis guarda só isso por cliente.
+  state-max-window: PT1H
+  rate-limit:
+    # Ingestão REST: um balde por serviço produtor (X-Client-Id; em produção, client_id do JWT).
+    # Alto de propósito: só barra produtor com bug. Pico legítimo é absorvido pelo Kafka.
+    ingestion:
+      capacity: 20000
+      refill-per-second: 10000
+    # Saída: um balde por canal externo, abaixo do limite do provedor. O excesso espera no outbox.
+    channels:
+      PUSH:
+        capacity: 100
+        refill-per-second: 50
+      EMAIL:
+        capacity: 40
+        refill-per-second: 20
+  outbox:
+    poll-interval: 200ms
+    # Jitter no polling: instâncias não consultam o banco todas no mesmo instante.
+    poll-jitter: 100ms
+    batch-size: 100
+    max-attempts: 8
+    backoff-initial: 1s
+    backoff-max: 5m
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        slow-call-duration-threshold: 200ms
+        slow-call-rate-threshold: 80
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        register-health-indicator: true
+    instances:
+      redis:
+        base-config: default
+        wait-duration-in-open-state: 5s
+      push:
+        base-config: default
+      email:
+        base-config: default
+      kafka-alerts:
+        base-config: default
+  # Bulkhead: cada canal tem seu limite de chamadas simultâneas. Se o e-mail travar,
+  # o push continua.
+  bulkhead:
+    instances:
+      push:
+        max-concurrent-calls: 20
+        max-wait-duration: 0
+      email:
+        max-concurrent-calls: 10
+        max-wait-duration: 0
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  # OTLP: o collector embutido no grafana/otel-lgtm recebe métricas e traces
+  otlp:
+    metrics:
+      export:
+        url: ${OTLP_ENDPOINT:http://localhost:4318}/v1/metrics
+        step: 10s
+  # No Spring Boot 4, o endpoint de traces saiu de management.otlp.tracing
+  # e passou para management.opentelemetry.tracing.export.otlp
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_ENDPOINT:http://localhost:4318}/v1/traces
+  tracing:
+    sampling:
+      probability: 0.1
+  observations:
+    key-values:
+      application: motor-deteccao-fraude
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+management:
+  tracing:
+    sampling:
+      # Em dev, amostra 100% dos traces para facilitar a depuração
+      probability: 1.0
+  endpoint:
+    health:
+      show-details: always
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+management:
+  tracing:
+    sampling:
+      probability: 0.1
+  endpoint:
+    health:
+      show-details: never

@@ -1,0 +1,5 @@
+# Saída do build e Maven Wrapper
+target/
+.mvn/
+# Java é formatado pela extensão Java (redhat.java), não pelo Prettier
+*.java

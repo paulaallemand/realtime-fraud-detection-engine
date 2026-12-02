@@ -1,0 +1,2 @@
+-- Migração inicial, intencionalmente vazia.
+-- As tabelas do domínio (regras, alertas, auditoria) virão nas próximas migrações.

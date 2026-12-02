@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://motorfraude.com/contracts/fraud-alert.schema.json",
+  "title": "FraudAlert",
+  "description": "Alerta publicado no tópico `fraud-alerts` quando uma ou mais regras disparam. Chave da mensagem: customerId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "alertId",
+    "transactionId",
+    "customerId",
+    "ruleIds",
+    "score",
+    "severity",
+    "createdAt"
+  ],
+  "properties": {
+    "alertId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "transactionId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Transação que originou o alerta."
+    },
+    "customerId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ruleIds": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Regras que dispararam para esta transação."
+    },
+    "score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Score de risco consolidado, de 0 (sem risco) a 1 (risco máximo)."
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

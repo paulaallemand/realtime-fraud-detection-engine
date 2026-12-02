@@ -1,0 +1,17 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // Sobe a aplicação com o perfil dev (precisa do docker compose rodando)
+      "type": "java",
+      "name": "Spring Boot (dev)",
+      "request": "launch",
+      "mainClass": "com.motorfraude.MotorDeteccaoFraudeApplication",
+      "projectName": "motor-deteccao-fraude",
+      "args": "--spring.profiles.active=dev",
+      "env": {
+        "SPRING_PROFILES_ACTIVE": "dev"
+      }
+    }
+  ]
+}
