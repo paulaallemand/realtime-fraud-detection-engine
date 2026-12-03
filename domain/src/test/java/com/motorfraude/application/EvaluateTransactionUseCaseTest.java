@@ -18,7 +18,6 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 
 import com.motorfraude.application.EvaluateTransactionUseCase.Status;
@@ -165,9 +164,15 @@ class EvaluateTransactionUseCaseTest {
         assertThat(useCase.handle(t).status()).isEqualTo(Status.ALERT_CREATED);
     }
 
-    @RepeatedTest(30)
+    @Test
     void reprocessamentoNuncaDuplicaAlerta() {
-        Random random = new Random();
+        for (int rodada = 0; rodada < 30; rodada++) {
+            setUp();
+            reprocessaEmOrdemAleatoria(new Random());
+        }
+    }
+
+    private void reprocessaEmOrdemAleatoria(Random random) {
         List<Transaction> unicas = new ArrayList<>();
         for (int i = 0; i < 1 + random.nextInt(20); i++) {
             String valor = random.nextBoolean() ? "20000" : "10";
