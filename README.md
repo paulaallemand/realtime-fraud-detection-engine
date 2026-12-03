@@ -8,7 +8,7 @@
 ![Redis 7.4](https://img.shields.io/badge/Redis-7.4-34508F?style=flat-square&labelColor=1F2937)
 ![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-34508F?style=flat-square&labelColor=1F2937)
 ![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1-34508F?style=flat-square&labelColor=1F2937)
-![103 testes](https://img.shields.io/badge/testes-103-34508F?style=flat-square&labelColor=1F2937)
+![107 testes](https://img.shields.io/badge/testes-107-34508F?style=flat-square&labelColor=1F2937)
 
 **[Começando](#começando)** &nbsp;·&nbsp; **[API](#api-e-swagger)** &nbsp;·&nbsp; **[Arquitetura](#arquitetura)** &nbsp;·&nbsp; **[Regras](#regras-de-detecção)** &nbsp;·&nbsp; **[Resultados](#resultados-medidos)** &nbsp;·&nbsp; **[Limitações](#limitações)**
 
@@ -135,7 +135,7 @@ curl -i -X POST http://localhost:8080/api/v1/transactions \
 | `transactions` | 12 | Eventos de transação, chave `customerId` (48 em produção) |
 | `rules` | 1 | Definições de regras, compactado, chave `ruleId` |
 | `fraud-alerts` | 12 | Alertas gerados pelo motor |
-| `transactions-dlq` | 1 | Eventos de entrada inválidos |
+| `transactions-dlq` | 1 | Eventos inválidos ou que falharam em todas as tentativas |
 | `fraud-alerts-dlq` | 1 | Alertas que esgotaram as tentativas |
 
 ### Endereços
@@ -187,6 +187,15 @@ flowchart TD
 Os canais de push e e-mail são simulados: registram o envio em log, mas passam por limite de
 taxa, bulkhead, timeout e circuit breaker próprios. Um canal com falha não atrasa os outros.
 
+### Falhas no processamento
+
+| Falha | Comportamento |
+|:---|:---|
+| Evento inválido | Vai direto para `transactions-dlq` |
+| Erro que persiste | 4 novas tentativas com backoff e jitter, depois `transactions-dlq` |
+| Banco indisponível | O consumidor insiste sem confirmar o offset; o evento espera no Kafka |
+| Alerta que não consegue sair | Após 8 tentativas vai para a DLQ, e só é dado como morto quando o Kafka confirma |
+
 ### Módulos
 
 | Módulo | Conteúdo |
@@ -216,6 +225,9 @@ PostgreSQL e offsets no Kafka. Por isso qualquer réplica atende qualquer requis
   para demonstrar localmente. Em produção, a evolução natural é escalar pelo consumer lag.
 - **Health check:** o Docker verifica a prontidão de cada réplica. O nginx de código aberto só
   faz verificação passiva, ou seja, percebe a falha na própria requisição.
+- **Outbox com várias réplicas:** cada despachante trava as linhas que está enviando
+  (`FOR UPDATE SKIP LOCKED`). A entrega continua sendo ao menos uma vez: uma queda entre publicar
+  e confirmar no banco pode repetir um alerta.
 - **Repetir um `POST` é seguro:** o mesmo `transactionId` não gera alerta duplicado.
 - **Limite de taxa:** o token bucket fica no Redis, então o limite vale para as réplicas somadas.
 - **Queda brusca:** o Kafka só reatribui as partições depois do `session.timeout.ms` (10 s).
@@ -242,8 +254,8 @@ LOW a partir de 0,3, MEDIUM de 0,5, HIGH de 0,7 e CRITICAL de 0,9. Abaixo de 0,3
 | `lista-bloqueio` | Comerciante ou dispositivo bloqueado | 0,9 | Fraude já confirmada antes |
 | `ecommerce-dispositivo-novo` | E-commerce acima de R$ 3.000 em dispositivo nunca visto | 0,3 | A combinação é mais específica que cada parte |
 
-As definições são dados: ficam no PostgreSQL com versão e chegam às instâncias pelo tópico
-`rules`. Os operadores são `AMOUNT_ABOVE`, `VELOCITY`, `PROFILE_DEVIATION`, `BLOCKLIST`,
+As definições são dados: as iniciais ficam no PostgreSQL com versão, e versões novas publicadas
+no tópico `rules` passam a valer sem reiniciar. Os operadores são `AMOUNT_ABOVE`, `VELOCITY`, `PROFILE_DEVIATION`, `BLOCKLIST`,
 `CHANNEL_IN`, `KNOWN_DEVICE`, `ALL_OF`, `ANY_OF` e `NOT`. O modo `SHADOW` avalia uma regra nova
 sem que ela entre no score. A janela é deslizante e exata, num sorted set do Redis.
 
@@ -293,7 +305,7 @@ alerta LOW não chega ao cliente.
 | Camada | O que cobre | Precisa de Docker |
 |:---|:---|:---:|
 | Domínio | Condições, score, severidade, ID do alerta e o caso de uso | não |
-| Integração | Fluxo ponta a ponta, API, autenticação, rate limit, Kafka fora, DLQ, recarga de regra e canais | sim |
+| Integração | Fluxo ponta a ponta, API, autenticação, rate limit, Kafka fora, retentativas, DLQ, outbox concorrente, recarga de regra e canais | sim |
 | Calibração | Pesos das regras sobre tráfego sintético | não |
 
 Para ver o relatório da calibração:
@@ -322,15 +334,17 @@ máquina. **Não representam produção**, e os 25 mil TPS do enunciado não for
 
 Latência contada do horário da transação até o alerta publicado (meta: 500 ms).
 
-| Cenário | Rodadas | Erros HTTP | Alerta p95 | Alerta p99 |
-|:---|:---:|:---|:---|:---|
-| Estável | 3 | nenhum | 136 a 702 ms | 153 ms a 1,8 s |
-| `docker stop` de uma réplica | 2 | 1 em 12.914 e 0 em 13.426 | 267 ms e 10,1 s | 575 ms e 12,5 s |
-| `docker kill` de uma réplica | 1 | 0 em 13.418 | 3,4 s | 9,2 s |
+| Cenário | Erros HTTP | Alerta p95 | Alerta p99 | Alertas duplicados no tópico |
+|:---|:---|:---|:---|:---:|
+| Estável | 0 em 13.046 | 727 ms | 2,2 s | 0 de 573 |
+| `docker stop` de uma réplica | 0 em 13.413 | 180 ms | 969 ms | 0 de 898 |
+| `docker kill` de uma réplica | 0 em 13.479 | 2,5 s | 10,5 s | 0 de 628 |
 
 Em todas as rodadas o atraso do consumidor voltou a zero, nenhum alerta ficou pendente e a DLQ
-permaneceu vazia. **A detecção continua com uma réplica a menos, mas a meta de 500 ms não é
-garantida durante a troca**, e a variação entre rodadas é alta nesta máquina.
+de entrada permaneceu vazia. **A detecção continua com uma réplica a menos, mas a meta de 500 ms
+não é garantida**, principalmente na queda brusca. É uma rodada por cenário, e a variação nesta
+máquina é alta: a rodada estável saiu pior que a de `docker stop`, e rodadas anteriores de
+`docker stop` chegaram a p99 de 12,5 s.
 
 ### Uma instância e dependência fora
 
@@ -338,7 +352,7 @@ garantida durante a troca**, e a variação entre rodadas é alta nesta máquina
 |:---|:---|
 | Ingestão REST a 300 TPS | 0% de erro; p95 da API abaixo de 50 ms |
 | Alerta a 300 TPS, três rodadas, medido antes dos canais e da autenticação | p95 de 167 a 264 ms; p99 de 279 a 470 ms |
-| Kafka parado durante o envio | API responde 503 em cerca de 2 s; o circuit breaker abre e, com o Kafka de volta, os 40 alertas retidos são enviados |
+| Kafka parado durante o envio, uma instância | API responde 503 em cerca de 2 s; o circuit breaker abre e, com o Kafka de volta, os 40 alertas retidos são enviados |
 
 <br>
 
@@ -363,6 +377,8 @@ docker-compose.yml     infraestrutura local e réplicas
 - Sem TLS, sem criptografia em repouso e sem tratamento de LGPD implementado.
 - A autenticação é por API key estática, sem rotação.
 - Push e e-mail são simulados.
+- Não há API para administrar regras, e uma versão publicada no tópico não é gravada no banco.
+- Logs não são enviados ao Grafana; só métricas e traces.
 - Pesos e limiares foram avaliados só com dados sintéticos.
 - As regras somam pesos sem modelar correlação, e não há conversão de moeda.
 - A carga medida é baixa em relação ao enunciado. A 300 TPS com duas réplicas em containers,
