@@ -7,6 +7,18 @@ persistência no PostgreSQL e observabilidade ponta a ponta com OpenTelemetry.
 **Stack:** Java 21 · Spring Boot 4.0 · Apache Kafka (KRaft) · Redis 7.4 · PostgreSQL 16 ·
 Flyway · Resilience4j · Micrometer + OpenTelemetry · Grafana LGTM
 
+## Índice
+
+- [Pré-requisitos](#pré-requisitos)
+- [Como subir](#como-subir)
+- [Tópicos Kafka](#tópicos-kafka)
+- [URLs](#urls)
+- [Estrutura](#estrutura)
+- [Arquitetura](#arquitetura)
+- [Decisões](#decisões)
+- [Testes](#testes)
+- [Limitações](#limitações)
+
 ## Pré-requisitos
 
 - Java 21+ (`java -version`)
