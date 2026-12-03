@@ -92,6 +92,8 @@ docs/contracts/             JSON Schemas dos eventos
 
 ## Arquitetura
 
+![Diagrama de arquitetura](docs/arquitetura.png)
+
 Um evento de transação entra pelo Kafka (tópico `transactions`, chave `customerId`) ou pela API
 REST (`POST /api/v1/transactions`, que responde 202 e publica no mesmo tópico). O consumidor
 avalia as regras em memória, consulta o Redis para o estado do cliente (janela de velocidade e
