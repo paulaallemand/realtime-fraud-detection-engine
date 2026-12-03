@@ -23,6 +23,8 @@ services:
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       KAFKA_NUM_PARTITIONS: 1
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx384m"
+    mem_limit: 768m
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
       interval: 10s
@@ -50,6 +52,7 @@ services:
     ports:
       - "6379:6379"
     command: ["redis-server", "--appendonly", "yes"]
+    mem_limit: 512m
     volumes:
       - redis-data:/data
     healthcheck:
@@ -61,6 +64,7 @@ services:
   postgres:
     image: postgres:16.16-alpine
     container_name: mdf-postgres
+    mem_limit: 512m
     ports:
       - "5432:5432"
     environment:
@@ -76,7 +80,9 @@ services:
       retries: 10
 
   otel-lgtm:
+    profiles: ["grafana"]
     image: grafana/otel-lgtm:0.41.2
+    mem_limit: 1280m
     container_name: mdf-otel-lgtm
     ports:
       - "3000:3000"
@@ -93,13 +99,14 @@ services:
       start_period: 30s
 
   app:
-    profiles: ["app"]
+    profiles: ["demo"]
     build: .
     deploy:
-      replicas: ${APP_REPLICAS:-2}
-    mem_limit: ${APP_MEMORY:-768m}
+      replicas: ${APP_REPLICAS:-1}
+    mem_limit: ${APP_MEMORY:-640m}
     stop_grace_period: 30s
     environment:
+      JAVA_TOOL_OPTIONS: "-Xmx${APP_HEAP:-256m}"
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       REDIS_HOST: redis
       POSTGRES_HOST: postgres
@@ -120,8 +127,9 @@ services:
       start_period: 40s
 
   lb:
-    profiles: ["app"]
+    profiles: ["demo"]
     image: nginx:1.28.0-alpine
+    mem_limit: 64m
     container_name: mdf-lb
     ports:
       - "8080:80"
