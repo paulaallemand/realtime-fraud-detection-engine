@@ -37,7 +37,8 @@ class KafkaDownIntegrationTest {
                 .willReturn(CompletableFuture.failedFuture(new IllegalStateException("broker indisponível")));
 
         mvc.perform(post("/api/v1/transactions")
-                        .header("X-Client-Id", "kafka-down")
+                        .header("X-Client-Id", "pix-gateway")
+                        .header("X-API-Key", "dev-pix-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"transactionId":"%s","customerId":"cli-503","amount":"10.00","currency":"BRL",

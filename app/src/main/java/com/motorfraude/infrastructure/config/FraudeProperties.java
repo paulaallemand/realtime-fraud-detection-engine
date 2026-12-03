@@ -11,7 +11,11 @@ public record FraudeProperties(
         Duration dedupTtl,
         Duration stateMaxWindow,
         RateLimit rateLimit,
-        Outbox outbox) {
+        Outbox outbox,
+        Security security) {
+
+    public record Security(Map<String, String> apiKeys) {
+    }
 
     public record Topics(String transactions, String transactionsDlq, String rules, String alerts, String alertsDlq) {
     }

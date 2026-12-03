@@ -55,7 +55,8 @@ class FraudFlowIntegrationTest {
     void apiRestAceitaEDepoisGeraAlerta() throws Exception {
         UUID id = UUID.randomUUID();
         mvc.perform(post("/api/v1/transactions")
-                        .header("X-Client-Id", "it-rest")
+                        .header("X-Client-Id", "pix-gateway")
+                        .header("X-API-Key", "dev-pix-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(evento(id, "cliente-rest-" + id, "20000.00")))
                 .andExpect(status().isAccepted());
@@ -67,7 +68,8 @@ class FraudFlowIntegrationTest {
     void apiRestRecusaMoedaInvalida() throws Exception {
         String ruim = evento(UUID.randomUUID(), "c", "10.00").replace("\"BRL\"", "\"real\"");
         mvc.perform(post("/api/v1/transactions")
-                        .header("X-Client-Id", "it-rest")
+                        .header("X-Client-Id", "pix-gateway")
+                        .header("X-API-Key", "dev-pix-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(ruim))
                 .andExpect(status().isBadRequest());

@@ -48,7 +48,7 @@ export default function () {
   };
 
   const res = http.post(`${BASE_URL}/api/v1/transactions`, JSON.stringify(corpo), {
-    headers: { 'Content-Type': 'application/json', 'X-Client-Id': 'k6' },
+    headers: { 'Content-Type': 'application/json', 'X-Client-Id': 'k6', 'X-API-Key': __ENV.API_KEY || 'dev-k6-key' },
   });
   check(res, { 'status 202': (r) => r.status === 202 });
 }

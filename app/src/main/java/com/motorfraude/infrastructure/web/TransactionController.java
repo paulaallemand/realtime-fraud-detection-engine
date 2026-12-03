@@ -53,6 +53,7 @@ public class TransactionController {
             description = "Responde 202 assim que o evento está gravado no Kafka. O veredito sai depois, "
                     + "de forma assíncrona, no tópico fraud-alerts.")
     @ApiResponses({
+            @ApiResponse(responseCode = "401", description = "Chave ausente ou inválida para o X-Client-Id"),
             @ApiResponse(responseCode = "202", description = "Transação aceita",
                     content = @Content(schema = @Schema(implementation = Map.class),
                             examples = @ExampleObject(name = "aceita",
@@ -77,6 +78,9 @@ public class TransactionController {
                     description = "Identificador do produtor (em produção virá do JWT)",
                     example = "pix-gateway")
             @RequestHeader("X-Client-Id") String clientId,
+            @Parameter(in = io.swagger.v3.oas.annotations.enums.ParameterIn.HEADER, name = "X-API-Key",
+                    required = true, description = "Chave do produtor informado em X-Client-Id")
+            @RequestHeader(value = "X-API-Key", required = false) String apiKey,
             @Valid @RequestBody TransactionEvent event) {
         RedisRateLimiter.Decision decision = limiter.tryConsume("ingestion:" + clientId, props.rateLimit().ingestion());
         if (!decision.allowed()) {

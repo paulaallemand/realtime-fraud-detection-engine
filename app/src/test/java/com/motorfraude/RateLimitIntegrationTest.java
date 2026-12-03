@@ -31,20 +31,22 @@ class RateLimitIntegrationTest {
     @Test
     void terceiraChamadaSeguidaRecebe429ComRetryAfter() throws Exception {
         mvc.perform(post("/api/v1/transactions")
-                        .header("X-Client-Id", "aquecimento-" + UUID.randomUUID())
+                        .header("X-Client-Id", "k6")
+                        .header("X-API-Key", "dev-k6-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(evento()))
                 .andExpect(status().isAccepted());
-        String produtor = "rl-" + UUID.randomUUID();
         for (int i = 0; i < 2; i++) {
             mvc.perform(post("/api/v1/transactions")
-                            .header("X-Client-Id", produtor)
+                            .header("X-Client-Id", "pix-gateway")
+                            .header("X-API-Key", "dev-pix-key")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(evento()))
                     .andExpect(status().isAccepted());
         }
         mvc.perform(post("/api/v1/transactions")
-                        .header("X-Client-Id", produtor)
+                        .header("X-Client-Id", "pix-gateway")
+                            .header("X-API-Key", "dev-pix-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(evento()))
                 .andExpect(status().isTooManyRequests())
