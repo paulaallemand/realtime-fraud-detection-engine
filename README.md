@@ -155,10 +155,7 @@ curl -i -X POST http://localhost:8080/api/v1/transactions \
 
 ## Arquitetura
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/arquitetura-escuro.png">
-  <img alt="Diagrama de arquitetura" src="docs/arquitetura.png">
-</picture>
+![Diagrama de arquitetura](docs/arquitetura.png)
 
 ### Caminho de uma transação
 
@@ -393,6 +390,9 @@ docker-compose.yml     infraestrutura local e réplicas
 
 Também usado como modelo:
 [othneildrew/Best-README-Template](https://github.com/othneildrew/Best-README-Template).
+
+Logotipos do diagrama de arquitetura: [Devicon](https://github.com/devicons/devicon), licença MIT,
+Copyright (c) 2015 konpa. As marcas pertencem aos respectivos donos.
 
 ---
 
