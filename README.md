@@ -2,161 +2,168 @@
 
 ![Motor de Detecção de Fraude](docs/banner.png)
 
-![Java 21](https://img.shields.io/badge/Java-21-0033FF?style=flat-square&labelColor=000D3C)
-![Spring Boot 4.0](https://img.shields.io/badge/Spring_Boot-4.0-0033FF?style=flat-square&labelColor=000D3C)
-![Kafka 3.9](https://img.shields.io/badge/Kafka-3.9-0033FF?style=flat-square&labelColor=000D3C)
-![Redis 7.4](https://img.shields.io/badge/Redis-7.4-0033FF?style=flat-square&labelColor=000D3C)
-![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-0033FF?style=flat-square&labelColor=000D3C)
-![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1-0033FF?style=flat-square&labelColor=000D3C)
-![testes 95](https://img.shields.io/badge/testes-95-0033FF?style=flat-square&labelColor=000D3C)
+![Java 21](https://img.shields.io/badge/Java-21-34508F?style=flat-square&labelColor=1F2937)
+![Spring Boot 4.0](https://img.shields.io/badge/Spring_Boot-4.0-34508F?style=flat-square&labelColor=1F2937)
+![Kafka 3.9](https://img.shields.io/badge/Kafka-3.9-34508F?style=flat-square&labelColor=1F2937)
+![Redis 7.4](https://img.shields.io/badge/Redis-7.4-34508F?style=flat-square&labelColor=1F2937)
+![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-34508F?style=flat-square&labelColor=1F2937)
+![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1-34508F?style=flat-square&labelColor=1F2937)
+![103 testes](https://img.shields.io/badge/testes-103-34508F?style=flat-square&labelColor=1F2937)
 
-[Começando](#começando) · [API](#api-e-swagger) · [Arquitetura](#arquitetura) · [Resultados](#resultados-medidos) · [Limitações](#limitações)
+**[Começando](#começando)** &nbsp;·&nbsp; **[API](#api-e-swagger)** &nbsp;·&nbsp; **[Arquitetura](#arquitetura)** &nbsp;·&nbsp; **[Regras](#regras-de-detecção)** &nbsp;·&nbsp; **[Resultados](#resultados-medidos)** &nbsp;·&nbsp; **[Limitações](#limitações)**
 
 </div>
 
-[Repositório](https://github.com/paulaallemand/realtime-fraud-detection-engine) do motor de detecção de transações suspeitas em tempo real. Consome eventos de transação do Kafka,
-avalia regras de fraude e publica alertas, com estado de curto prazo no Redis, persistência no
-PostgreSQL e observabilidade com OpenTelemetry.
+<br>
 
-| Regras como dados | Idempotência em camadas | Degradação controlada |
-|---|---|---|
+Motor que consome transações do Kafka, avalia regras de fraude e publica alertas em tempo real,
+com estado de curto prazo no Redis, persistência no PostgreSQL e observabilidade com
+OpenTelemetry. [Repositório no GitHub](https://github.com/paulaallemand/realtime-fraud-detection-engine).
+
+<br>
+
+| 🧩 Regras como dados | 🔁 Idempotência em camadas | 🛟 Degradação controlada |
+|:---|:---|:---|
 | Definições versionadas em JSON, recarregadas pelo tópico `rules` sem novo deploy | Produtor idempotente, deduplicação no Redis e `UNIQUE` no PostgreSQL | Redis fora gera avaliação parcial; Kafka fora devolve 503 e o outbox aguarda |
+
+<br>
 
 ## Índice
 
 - [Começando](#começando)
-  - [Pré-requisitos](#pré-requisitos)
-  - [Como subir](#como-subir)
-  - [No VS Code](#no-vs-code)
 - [Uso](#uso)
-  - [API e Swagger](#api-e-swagger)
-  - [Tópicos Kafka](#tópicos-kafka)
-  - [URLs](#urls)
 - [Arquitetura](#arquitetura)
-- [Proteção do domínio](#proteção-do-domínio)
-- [Decisões](#decisões)
+- [Duas réplicas e balanceamento](#duas-réplicas-e-balanceamento)
+- [Regras de detecção](#regras-de-detecção)
+- [Decisões e trade-offs](#decisões-e-trade-offs)
 - [Testes e carga](#testes-e-carga)
 - [Resultados medidos](#resultados-medidos)
 - [Estrutura do repositório](#estrutura-do-repositório)
 - [Limitações](#limitações)
 - [Referências](#referências)
 
+<br>
+
 ## Começando
 
 ### Pré-requisitos
 
-- Java 21+ (`java -version`)
-- Docker com Docker Compose v2 (`docker compose version`), com 6–8 GB de RAM disponíveis
-- Maven não é necessário: o projeto usa o Maven Wrapper (`./mvnw`)
+| Ferramenta | Versão | Verificação |
+|:---|:---|:---|
+| Java | 21 ou superior | `java -version` |
+| Docker com Compose v2 | 6 a 8 GB de RAM disponíveis | `docker compose version` |
+| Maven | não é necessário | o projeto usa o `./mvnw` |
 
 ### Como subir
+
+**1. Clone o repositório**
 
 ```bash
 git clone https://github.com/paulaallemand/realtime-fraud-detection-engine.git
 ```
 
-Infraestrutura (Kafka, Redis, PostgreSQL, Grafana LGTM) e criação dos tópicos:
+**2. Suba a infraestrutura** (Kafka, Redis, PostgreSQL, Grafana e criação dos tópicos)
 
 ```bash
 docker compose up -d
 ```
 
-Acompanhe até todos ficarem `healthy` (o `kafka-init` deve sair com código 0):
+**3. Confira se tudo está `healthy`** (o `kafka-init` termina com código 0)
 
 ```bash
 docker compose ps -a
 ```
 
-Aplicação:
+**4. Rode a aplicação**, escolhendo um dos dois modos.
+
+Uma instância, direto na máquina:
 
 ```bash
 ./mvnw -pl app -am spring-boot:run
 ```
 
-Para parar: `docker compose down` (mantém os dados) ou `docker compose down -v` (apaga os volumes).
+Duas réplicas atrás do nginx, tudo em containers:
+
+```bash
+docker compose --profile app up -d --build
+```
+
+Para parar, use `docker compose --profile app down`. Acrescente `-v` para apagar os dados.
 
 ### No VS Code
 
-1. Abra a pasta do projeto (`code .` ou File → Open Folder).
-2. Aceite instalar as extensões recomendadas (`.vscode/extensions.json`).
-3. Espere o Java carregar o projeto. O JDK 21 está configurado em `.vscode/settings.json`;
-   ajuste o caminho se o seu JDK estiver em outro lugar.
+1. Abra a pasta do projeto (`code .`).
+2. Aceite as extensões recomendadas.
+3. Ajuste o caminho do JDK 21 em `.vscode/settings.json`, se necessário.
 4. Suba a infraestrutura com `docker compose up -d`.
-5. Aplicação: painel *Run and Debug*, configuração **Spring Boot (dev)**, F5.
-6. Testes: painel *Testing* ou `./mvnw test`.
+5. Rode a configuração **Spring Boot (dev)** com F5.
+
+<br>
 
 ## Uso
 
 ### API e Swagger
 
-Com a aplicação no ar, a documentação interativa fica em
-http://localhost:8080/swagger-ui.html e a especificação em
+A documentação interativa fica em http://localhost:8080/swagger-ui.html e a especificação em
 http://localhost:8080/v3/api-docs.
 
 ![Swagger UI com o endpoint de ingestão](docs/swagger.png)
 
-Enviar uma transação:
+Cada produtor se identifica com `X-Client-Id` e prova a identidade com `X-API-Key`. As chaves
+abaixo são de desenvolvimento; no perfil `prod` elas vêm de variáveis de ambiente.
 
 ```bash
-curl -i -X POST http://localhost:8080/api/v1/transactions -H 'Content-Type: application/json' -H 'X-Client-Id: pix-gateway' -d '{"transactionId":"5f1c2d3e-8a4b-4c6d-9e0f-1a2b3c4d5e6f","customerId":"cliente-1","amount":"15000.00","currency":"BRL","merchantId":"m-1","merchantCategory":"5411","channel":"PIX","timestamp":"2026-12-03T12:00:00Z"}'
+curl -i -X POST http://localhost:8080/api/v1/transactions \
+  -H 'Content-Type: application/json' \
+  -H 'X-Client-Id: pix-gateway' \
+  -H 'X-API-Key: dev-pix-key' \
+  -d '{"transactionId":"5f1c2d3e-8a4b-4c6d-9e0f-1a2b3c4d5e6f","customerId":"cliente-1","amount":"15000.00","currency":"BRL","merchantId":"m-1","merchantCategory":"5411","channel":"PIX","timestamp":"2026-12-03T12:00:00Z"}'
 ```
 
-| Resposta | Quando                                                        |
-|----------|---------------------------------------------------------------|
-| 202      | Evento gravado no Kafka; o veredito sai no tópico de alertas  |
-| 400      | Dados inválidos                                               |
-| 429      | Cliente acima do limite (cabeçalho `Retry-After`)             |
-| 503      | Kafka indisponível (cabeçalho `Retry-After`)                  |
+| Resposta | Quando |
+|:---:|:---|
+| `202` | Evento gravado no Kafka; o veredito sai no tópico de alertas |
+| `400` | Dados inválidos |
+| `401` | Chave ausente ou inválida para o `X-Client-Id` |
+| `429` | Cliente acima do limite (cabeçalho `Retry-After`) |
+| `503` | Kafka indisponível (cabeçalho `Retry-After`) |
 
 ### Tópicos Kafka
 
-| Tópico             | Partições (local) | Configuração             | Uso                                       |
-|--------------------|-------------------|--------------------------|-------------------------------------------|
-| `transactions`     | 12 (48 em prod)   |                          | Eventos de transação, chave `customerId`  |
-| `rules`            | 1                 | `cleanup.policy=compact` | Definições de regras, chave `ruleId`      |
-| `fraud-alerts`     | 12                |                          | Alertas gerados pelo motor                |
-| `transactions-dlq` | 1                 |                          | Eventos de entrada inválidos              |
-| `fraud-alerts-dlq` | 1                 |                          | Alertas que esgotaram as tentativas       |
+| Tópico | Partições locais | Uso |
+|:---|:---:|:---|
+| `transactions` | 12 | Eventos de transação, chave `customerId` (48 em produção) |
+| `rules` | 1 | Definições de regras, compactado, chave `ruleId` |
+| `fraud-alerts` | 12 | Alertas gerados pelo motor |
+| `transactions-dlq` | 1 | Eventos de entrada inválidos |
+| `fraud-alerts-dlq` | 1 | Alertas que esgotaram as tentativas |
 
-```bash
-docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
-```
+### Endereços
 
-### URLs
+| Serviço | Endereço |
+|:---|:---|
+| API (aplicação ou balanceador) | http://localhost:8080 |
+| Health | http://localhost:8080/actuator/health |
+| Métricas Prometheus | http://localhost:8080/actuator/prometheus |
+| Grafana (`admin` / `admin`) | http://localhost:3000 |
+| OTLP gRPC e HTTP | `localhost:4317` e `localhost:4318` |
+| Kafka | `localhost:9092` |
+| PostgreSQL (`fraude` / `fraude`) | `localhost:5432` |
+| Redis | `localhost:6379` |
 
-| Serviço                | URL                                                     |
-|------------------------|---------------------------------------------------------|
-| Aplicação              | http://localhost:8080                                   |
-| Swagger UI             | http://localhost:8080/swagger-ui.html                   |
-| Health                 | http://localhost:8080/actuator/health                   |
-| Métricas (Prometheus)  | http://localhost:8080/actuator/prometheus               |
-| Grafana (admin/admin)  | http://localhost:3000                                   |
-| OTLP gRPC / HTTP       | localhost:4317 / localhost:4318                         |
-| Kafka                  | localhost:9092                                          |
-| PostgreSQL             | localhost:5432 (banco `fraude`, usuário/senha `fraude`) |
-| Redis                  | localhost:6379                                          |
+<br>
 
 ## Arquitetura
 
-![Diagrama de arquitetura](docs/arquitetura.png)
-
-Um evento de transação entra pelo Kafka (tópico `transactions`, chave `customerId`) ou pela API
-REST, que responde 202 e publica no mesmo tópico. O consumidor avalia as regras em memória,
-consulta o Redis para o estado do cliente (janela de velocidade e perfil) e grava o alerta e o
-outbox numa transação do PostgreSQL. Um despachante publica o alerta em `fraud-alerts`, com
-circuit breaker e retry com jitter.
-
-O projeto é um Maven multi-módulo, sem publicação de artefatos:
-
-- `domain`: regras, modelo, portas e casos de uso em Java puro. Não tem Spring, Kafka, Redis
-  nem JDBC no classpath, então uma dependência indevida nem compila.
-- `app`: adaptadores (REST, Kafka, Redis, PostgreSQL) e a aplicação Spring Boot.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/arquitetura-escuro.png">
+  <img alt="Diagrama de arquitetura" src="docs/arquitetura.png">
+</picture>
 
 ### Caminho de uma transação
 
 ```mermaid
-%%{init: {'theme':'base','themeVariables':{'primaryColor':'#e5ecff','primaryBorderColor':'#0033ff','primaryTextColor':'#000d3c','lineColor':'#000d3c'}}}%%
-flowchart LR
+flowchart TD
     A[API REST ou tópico transactions] --> B{Já processada?}
     B -- sim --> Z[Ignora]
     B -- não --> C[Estado do cliente no Redis]
@@ -165,22 +172,117 @@ flowchart LR
     D --> E
     E -- score abaixo de 0,3 --> F[Sem alerta]
     E -- suspeita --> G[(Alerta e outbox no PostgreSQL)]
-    G --> H[Despachante com circuit breaker]
+    G --> H[Despachantes com circuit breaker]
     H --> I[Tópico fraud-alerts]
-    H -- tentativas esgotadas --> J[fraud-alerts-dlq]
+    H --> J[Push e e-mail simulados]
+    H -- tentativas esgotadas --> K[fraud-alerts-dlq]
 ```
 
-## Proteção do domínio
+| Severidade | Tópico `fraud-alerts` | Push | E-mail |
+|:---|:---:|:---:|:---:|
+| LOW | sim | não | não |
+| MEDIUM | sim | sim | não |
+| HIGH e CRITICAL | sim | sim | sim |
 
-O arquivo [`.github/CODEOWNERS`](.github/CODEOWNERS) exige revisão do responsável para mudanças
-em `domain/`. O login `@paulaallemand` é um exemplo e deve ser trocado por quem for revisar; para
-valer, a pessoa precisa de acesso de escrita ao repositório e a proteção do branch `main` precisa
-exigir revisão dos code owners.
+Os canais de push e e-mail são simulados: registram o envio em log, mas passam por limite de
+taxa, bulkhead, timeout e circuit breaker próprios. Um canal com falha não atrasa os outros.
 
-## Decisões
+### Módulos
 
-Decisões formais ficam em [`docs/adr/`](docs/adr/). As regras, seus pesos e limiares estão em
-[`docs/regras.md`](docs/regras.md).
+| Módulo | Conteúdo |
+|:---|:---|
+| `domain` | Regras, modelo, portas e casos de uso em Java puro, sem Spring, Kafka, Redis ou JDBC no classpath |
+| `app` | Adaptadores (REST, Kafka, Redis, PostgreSQL, canais) e a aplicação Spring Boot |
+
+O arquivo [`.github/CODEOWNERS`](.github/CODEOWNERS) pede revisão do responsável em mudanças no
+domínio. O login configurado é o do autor do repositório; para a regra valer, o branch `main`
+precisa exigir revisão dos code owners, e o responsável precisa ter acesso de escrita.
+
+<br>
+
+## Duas réplicas e balanceamento
+
+A aplicação não guarda estado local: janela e deduplicação ficam no Redis, alertas e outbox no
+PostgreSQL e offsets no Kafka. Por isso qualquer réplica atende qualquer requisição.
+
+| Entrada | Quem distribui | Quando uma réplica cai |
+|:---|:---|:---|
+| HTTP | nginx em round-robin | A requisição é repetida na outra réplica e a que falhou sai da rotação |
+| Kafka | O próprio consumer group, com o assignor cooperative sticky | As partições passam para a réplica que ficou |
+
+- **Round-robin, e não `least_conn`:** as requisições são curtas e parecidas, então a
+  distribuição simples basta. `least_conn` compensa quando a duração varia muito.
+- **Nada maior que isso:** Kubernetes e autoscaling acrescentariam operação sem ganho que dê
+  para demonstrar localmente. Em produção, a evolução natural é escalar pelo consumer lag.
+- **Health check:** o Docker verifica a prontidão de cada réplica. O nginx de código aberto só
+  faz verificação passiva, ou seja, percebe a falha na própria requisição.
+- **Repetir um `POST` é seguro:** o mesmo `transactionId` não gera alerta duplicado.
+- **Limite de taxa:** o token bucket fica no Redis, então o limite vale para as réplicas somadas.
+- **Queda brusca:** o Kafka só reatribui as partições depois do `session.timeout.ms` (10 s).
+- **Teto do paralelismo:** réplicas além do número de partições ficam ociosas.
+
+Para simular a queda de uma réplica:
+
+```bash
+docker stop motor-deteccao-fraude-app-2
+```
+
+<br>
+
+## Regras de detecção
+
+Cada regra ativa que dispara soma o seu peso. O total, limitado a 1, define a severidade:
+LOW a partir de 0,3, MEDIUM de 0,5, HIGH de 0,7 e CRITICAL de 0,9. Abaixo de 0,3 não há alerta.
+
+| Regra | Dispara quando | Peso | Por quê |
+|:---|:---|:---:|:---|
+| `valor-alto` | Valor acima de R$ 10.000 | 0,4 | Sinal simples de valor atípico |
+| `velocidade-2min` | 5 ou mais transações em 2 minutos | 0,5 | Padrão de cartão clonado ou conta tomada |
+| `desvio-perfil` | Mais de 5 vezes a média, com 5 ou mais no histórico | 0,3 | Valor atípico para aquele cliente |
+| `lista-bloqueio` | Comerciante ou dispositivo bloqueado | 0,9 | Fraude já confirmada antes |
+| `ecommerce-dispositivo-novo` | E-commerce acima de R$ 3.000 em dispositivo nunca visto | 0,3 | A combinação é mais específica que cada parte |
+
+As definições são dados: ficam no PostgreSQL com versão e chegam às instâncias pelo tópico
+`rules`. Os operadores são `AMOUNT_ABOVE`, `VELOCITY`, `PROFILE_DEVIATION`, `BLOCKLIST`,
+`CHANNEL_IN`, `KNOWN_DEVICE`, `ALL_OF`, `ANY_OF` e `NOT`. O modo `SHADOW` avalia uma regra nova
+sem que ela entre no score. A janela é deslizante e exata, num sorted set do Redis.
+
+### Calibração com dados sintéticos
+
+O teste `CalibrationTest` gera tráfego com semente fixa (fraudes de teste de cartão, conta
+tomada, esvaziamento por Pix e lista de bloqueio, além de comportamentos legítimos parecidos com
+fraude), aplica as regras reais da migração e busca outras combinações de pesos. Na amostra de
+validação, com 81.869 transações e 622 fraudulentas:
+
+| Limiar de score | Precisão | Recall por transação | Episódios de fraude detectados | Falso positivo |
+|:---|---:|---:|---:|---:|
+| 0,3 (gera alerta) | 18% | 68% | 100% | 2,4% |
+| 0,5 (envia push) | 27% | 60% | 93% | 1,2% |
+| 0,7 (envia e-mail) | 22% | 15% | 35% | 0,4% |
+| 0,9 (CRITICAL) | 64% | 2% | 8% | 0,01% |
+
+**Os pesos foram mantidos.** No limiar de 0,5, nenhuma das 6.561 combinações testadas superou os
+pesos atuais em F1. No limiar de 0,3, reduzir `desvio-perfil` e `ecommerce-dispositivo-novo`
+para 0,2 cortaria o falso positivo pela metade, mas perderia cerca de 7% dos episódios, e um
+alerta LOW não chega ao cliente.
+
+> Os dados e os rótulos são inventados. Esses números mostram como as regras se comportam sob as
+> premissas do gerador, e não a qualidade da detecção em produção, que exigiria o retorno do time
+> antifraude sobre alertas reais.
+
+<br>
+
+## Decisões e trade-offs
+
+| Decisão | Alternativa descartada | O que se paga |
+|:---|:---|:---|
+| Kafka como backbone, particionado por `customerId` | SQS e RabbitMQ, sem replay nativo ou com ordenação mais fraca | Operação mais complexa e partições planejadas com antecedência |
+| Redis para janela, perfil e deduplicação | Consultar o PostgreSQL a cada transação | Num failover, a contagem de velocidade pode ficar incompleta |
+| PostgreSQL para alertas, regras e outbox | NoSQL, sem a transação que o outbox precisa | Não serviria para guardar todas as transações em volume total |
+| Outbox transacional | Publicar no Kafka direto do consumidor | Um despachante a mais e entrega ao menos uma vez |
+| API key por produtor | Aceitar o cabeçalho sem validar | Em produção, o caminho é mTLS ou OAuth2 |
+
+<br>
 
 ## Testes e carga
 
@@ -188,56 +290,93 @@ Decisões formais ficam em [`docs/adr/`](docs/adr/). As regras, seus pesos e lim
 ./mvnw test
 ```
 
-- Unitários (módulo `domain`): condições de regra, score, severidade, ID
-  determinístico do alerta e o caso de uso com Redis e Postgres falsos.
-- Integração com Testcontainers (Kafka, Redis e PostgreSQL reais): fluxo ponta a ponta,
-  reentrega sem alerta duplicado, API REST (202, 400, 415, 429, 503), velocidade com estado
-  real, DLQ e recarga de regra sem reiniciar. Precisam do Docker rodando.
+| Camada | O que cobre | Precisa de Docker |
+|:---|:---|:---:|
+| Domínio | Condições, score, severidade, ID do alerta e o caso de uso | não |
+| Integração | Fluxo ponta a ponta, API, autenticação, rate limit, Kafka fora, DLQ, recarga de regra e canais | sim |
+| Calibração | Pesos das regras sobre tráfego sintético | não |
 
-Carga com k6: veja [`infra/k6/README.md`](infra/k6/README.md).
+Para ver o relatório da calibração:
+
+```bash
+./mvnw -pl app -am test -Dtest=CalibrationTest -Dsurefire.failIfNoSpecifiedTests=false
+```
+
+Carga com k6 em container (variáveis `BASE_URL`, `TPS`, `DURACAO`, `CLIENTES` e `API_KEY`):
+
+```bash
+docker run --rm -i --add-host=host.docker.internal:host-gateway -e BASE_URL=http://host.docker.internal:8080 -e TPS=150 grafana/k6:1.8.3 run - < infra/k6/carga.js
+```
+
+A latência até o alerta não aparece no k6, porque a API responde 202. Ela é medida pela
+aplicação na métrica `fraud.detection.latency`, visível no Grafana.
+
+<br>
 
 ## Resultados medidos
 
-Medidos em um notebook, com uma instância da aplicação e a infraestrutura no Docker. Não
-representam produção.
+Medidos num notebook de 8 GB, com o Docker limitado a 4 GB e o gerador de carga na mesma
+máquina. **Não representam produção**, e os 25 mil TPS do enunciado não foram medidos.
+
+### Duas réplicas, 150 TPS, 90 segundos por rodada
+
+Latência contada do horário da transação até o alerta publicado (meta: 500 ms).
+
+| Cenário | Rodadas | Erros HTTP | Alerta p95 | Alerta p99 |
+|:---|:---:|:---|:---|:---|
+| Estável | 3 | nenhum | 136 a 702 ms | 153 ms a 1,8 s |
+| `docker stop` de uma réplica | 2 | 1 em 12.914 e 0 em 13.426 | 267 ms e 10,1 s | 575 ms e 12,5 s |
+| `docker kill` de uma réplica | 1 | 0 em 13.418 | 3,4 s | 9,2 s |
+
+Em todas as rodadas o atraso do consumidor voltou a zero, nenhum alerta ficou pendente e a DLQ
+permaneceu vazia. **A detecção continua com uma réplica a menos, mas a meta de 500 ms não é
+garantida durante a troca**, e a variação entre rodadas é alta nesta máquina.
+
+### Uma instância e dependência fora
 
 | Cenário | Resultado |
-|---|---|
+|:---|:---|
 | Ingestão REST a 300 TPS | 0% de erro; p95 da API abaixo de 50 ms |
-| Horário da transação até o alerta publicado, 300 TPS, três rodadas | p95 entre 167 e 264 ms; p99 entre 279 e 470 ms (meta: 500 ms) |
+| Alerta a 300 TPS, três rodadas, medido antes dos canais e da autenticação | p95 de 167 a 264 ms; p99 de 279 a 470 ms |
 | Kafka parado durante o envio | API responde 503 em cerca de 2 s; o circuit breaker abre e, com o Kafka de volta, os 40 alertas retidos são enviados |
 
-Os 25 mil TPS do enunciado não foram medidos.
+<br>
 
 ## Estrutura do repositório
 
+```text
+domain/                módulo do domínio (Java puro)
+app/                   módulo da aplicação (adaptadores, configuração, Flyway)
+infra/kafka/           script de criação dos tópicos
+infra/nginx/           configuração do balanceador
+infra/k6/              script de carga
+docs/                  imagens deste README e JSON Schemas dos eventos
+docker-compose.yml     infraestrutura local e réplicas
+.github/CODEOWNERS     revisão do domínio
 ```
-docker-compose.yml          infraestrutura local
-infra/kafka/                script de criação dos tópicos
-infra/k6/                   script de carga
-domain/                     módulo do domínio (Java puro)
-app/                        módulo da aplicação (adaptadores, application.yml, Flyway)
-.github/CODEOWNERS          revisão obrigatória do domínio
-docs/adr/                   registros de decisão de arquitetura
-docs/contracts/             JSON Schemas dos eventos
-```
+
+<br>
 
 ## Limitações
 
-- Infraestrutura em instância única no Docker Compose: Kafka, Redis e PostgreSQL sem réplica.
-- Canais externos (push e e-mail) não estão implementados.
-- Os pesos e limiares das regras são pontos de partida, não calibrados com dados reais.
-- Sem conversão de moeda: transações em outra moeda não disparam a regra de valor.
-- Carga: o k6 mede a vazão de uma instância. Os 25 mil TPS do enunciado são uma extrapolação
-  horizontal, não um teste medido.
-- Sem autenticação nem TLS: a API aceita o cabeçalho `X-Client-Id` sem validar a origem.
+- Kafka, Redis, PostgreSQL e nginx rodam em instância única; só a aplicação tem réplicas.
+- Sem TLS, sem criptografia em repouso e sem tratamento de LGPD implementado.
+- A autenticação é por API key estática, sem rotação.
+- Push e e-mail são simulados.
+- Pesos e limiares foram avaliados só com dados sintéticos.
+- As regras somam pesos sem modelar correlação, e não há conversão de moeda.
+- A carga medida é baixa em relação ao enunciado. A 300 TPS com duas réplicas em containers,
+  uma rodada saturou este notebook.
+
+<br>
 
 ## Referências
 
-Organização e visual inspirados nos exemplos de
-[matiassingers/awesome-readme](https://github.com/matiassingers/awesome-readme) e no modelo
-[othneildrew/Best-README-Template](https://github.com/othneildrew/Best-README-Template)
-(cabeçalho centralizado, badges, índice, instruções de uso e capturas de tela).
+> **[matiassingers/awesome-readme](https://github.com/matiassingers/awesome-readme)**: lista
+> curada de READMEs que serviu de referência para a organização e o visual deste documento.
+
+Também usado como modelo:
+[othneildrew/Best-README-Template](https://github.com/othneildrew/Best-README-Template).
 
 ---
 
