@@ -8,7 +8,7 @@
 ![Redis 7.4](https://img.shields.io/badge/Redis-7.4-34508F?style=flat-square&labelColor=1F2937)
 ![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-34508F?style=flat-square&labelColor=1F2937)
 ![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1-34508F?style=flat-square&labelColor=1F2937)
-![107 testes](https://img.shields.io/badge/testes-107-34508F?style=flat-square&labelColor=1F2937)
+![109 testes](https://img.shields.io/badge/testes-109-34508F?style=flat-square&labelColor=1F2937)
 
 **[Começando](#começando)** &nbsp;·&nbsp; **[API](#api-e-swagger)** &nbsp;·&nbsp; **[Arquitetura](#arquitetura)** &nbsp;·&nbsp; **[Regras](#regras-de-detecção)** &nbsp;·&nbsp; **[Resultados](#resultados-medidos)** &nbsp;·&nbsp; **[Limitações](#limitações)**
 
@@ -36,6 +36,8 @@ OpenTelemetry. [Repositório no GitHub](https://github.com/paulaallemand/realtim
 - [Duas réplicas e balanceamento](#duas-réplicas-e-balanceamento)
 - [Regras de detecção](#regras-de-detecção)
 - [Testes e carga](#testes-e-carga)
+- [O que a carga nos ensinou](#o-que-a-carga-nos-ensinou)
+- [Demo leve em um notebook de 8 GB](#demo-leve-em-um-notebook-de-8-gb)
 - [Resultados medidos](#resultados-medidos)
 - [Estrutura do repositório](#estrutura-do-repositório)
 - [Limitações](#limitações)
@@ -61,10 +63,16 @@ OpenTelemetry. [Repositório no GitHub](https://github.com/paulaallemand/realtim
 git clone https://github.com/paulaallemand/realtime-fraud-detection-engine.git
 ```
 
-**2. Suba a infraestrutura** (Kafka, Redis, PostgreSQL, Grafana e criação dos tópicos)
+**2. Suba a infraestrutura** (Kafka, Redis, PostgreSQL e criação dos tópicos)
 
 ```bash
 docker compose up -d
+```
+
+Quer o painel junto? O Grafana é opcional, porque é ele quem mais pesa:
+
+```bash
+docker compose --profile grafana up -d
 ```
 
 **3. Confira se tudo está `healthy`** (o `kafka-init` termina com código 0)
@@ -81,13 +89,19 @@ Uma instância, direto na máquina:
 ./mvnw -pl app -am spring-boot:run
 ```
 
-Duas réplicas atrás do nginx, tudo em containers:
+Tudo em containers, com uma réplica atrás do nginx e o painel (é o modo da demo):
 
 ```bash
-docker compose --profile app up -d --build
+docker compose --profile demo --profile grafana up -d --build
 ```
 
-Para parar, use `docker compose --profile app down`. Acrescente `-v` para apagar os dados.
+Com duas réplicas:
+
+```bash
+APP_REPLICAS=2 docker compose --profile demo --profile grafana up -d --build
+```
+
+Para parar, use `docker compose --profile demo --profile grafana down`. Acrescente `-v` para apagar os dados.
 
 ### No VS Code
 
@@ -145,11 +159,16 @@ curl -i -X POST http://localhost:8080/api/v1/transactions \
 | Health | http://localhost:8080/actuator/health |
 | Métricas Prometheus | http://localhost:8080/actuator/prometheus |
 | Grafana (`admin` / `admin`) | http://localhost:3000 |
-| Painel do motor no Grafana | http://localhost:3000/d/motor-fraude |
+| Painel do motor no Grafana (perfil `grafana`) | http://localhost:3000/d/motor-fraude |
 | OTLP gRPC e HTTP | `localhost:4317` e `localhost:4318` |
 | Kafka | `localhost:9092` |
 | PostgreSQL (`fraude` / `fraude`) | `localhost:5432` |
 | Redis | `localhost:6379` |
+
+No painel, os cards do topo mostram o que pede atenção primeiro: alertas por severidade na última
+hora, o que está parado no outbox ou foi para a DLQ, circuit breakers abertos, p95 e p99 do alerta
+com a linha dos 500 ms, respostas 429 e 503 e a fila no Kafka. As contagens por hora são
+estimativas a partir de contadores; o número exato está no banco.
 
 <br>
 
@@ -230,7 +249,7 @@ PostgreSQL e offsets no Kafka. Por isso qualquer réplica atende qualquer requis
 - **Queda brusca:** o Kafka só reatribui as partições depois do `session.timeout.ms` (10 s).
 - **Teto do paralelismo:** réplicas além do número de partições ficam ociosas.
 
-Para simular a queda de uma réplica:
+Para simular a queda de uma réplica (com `APP_REPLICAS=2`):
 
 ```bash
 docker stop motor-deteccao-fraude-app-2
@@ -318,34 +337,90 @@ Um detalhe que pega muita gente: o k6 não mostra o tempo até o alerta, porque 
 
 <br>
 
+## O que a carga nos ensinou
+
+> [!IMPORTANT]
+> **Threads virtuais e o cliente do Kafka não combinaram no Java 21.** Se for para comentar uma
+> coisa só sobre este projeto, que seja essa.
+
+Ligar threads virtuais é uma linha de configuração, e parecia só ganho. Mas os consumidores do
+Kafka passaram a rodar nelas e, no Java 21, quem bloqueia dentro de um `synchronized` fica preso
+ao processador. O cliente do Kafka faz isso, e eram 12 consumidores para 8 processadores. Sobrava
+pouco ou nada para atender a API.
+
+| O que vimos | Como confirmamos | O que fizemos |
+|:---|:---|:---|
+| A aplicação subiu e ficou mais de 6 minutos sem responder nem o health check | `-Djdk.tracePinnedThreads` apontou os consumidores presos no cliente do Kafka | Consumidores em threads comuns; a API continua em threads virtuais |
+| O tópico de regras tinha 6 consumidores para 1 partição | Leitura dos threads da aplicação | Um consumidor só |
+
+Há um teste que falha se um consumidor voltar a rodar em thread virtual.
+
+A lentidão que vimos nas primeiras cargas tinha também outra causa: o notebook sem memória
+sobrando. Não separamos quanto cada uma pesava.
+
+**Sobre alertas repetidos:** a entrega é ao menos uma vez. Numa rodada com a máquina saturada, um
+envio estourou o tempo de espera, foi reenviado, e o mesmo alerta apareceu duas vezes no tópico.
+Quem consome deve ignorar um `alertId` que já viu.
+
+<br>
+
+## Demo leve em um notebook de 8 GB
+
+Uma réplica por padrão, Kafka e aplicação com a memória do Java limitada, teto de memória em cada
+container e Grafana só quando você pedir.
+
+| Medida com `docker stats` | Antes: 2 réplicas, sem limites no Kafka | Leve: 1 réplica |
+|:---|:---:|:---:|
+| Containers em repouso, com Grafana | 2,2 GB | 1,6 GB |
+| Containers sob 150 TPS, com Grafana | 2,4 GB | 1,9 GB |
+| Containers sob 150 TPS, sem Grafana | não medido | 1,2 GB |
+
+No modo leve sob carga: aplicação com cerca de 570 MB, Grafana (que inclui Prometheus) 740 MB,
+Kafka 450 MB, Redis 60 MB, PostgreSQL 45 MB, nginx 8 MB e o k6, quando rodando, 40 MB. No macOS,
+a máquina virtual do Docker ocupou de 3,0 a 3,5 GB, contra 4,1 GB antes.
+
+Antes de apresentar, três coisas que fizeram diferença por aqui: notebook na tomada, o que não for
+usar fechado, e uma carga curta de aquecimento. A primeira rodada logo depois de subir foi a pior.
+
+<br>
+
 ## Resultados medidos
 
 Medidos num notebook de 8 GB, com o Docker limitado a 4 GB e o gerador de carga na mesma
-máquina. **Não representam produção**, e os 25 mil TPS do enunciado não foram medidos.
+máquina. **Não representam produção.** Latência contada do horário da transação até o alerta
+publicado (meta: 500 ms).
 
-### Duas réplicas, 150 TPS, 90 segundos por rodada
-
-Latência contada do horário da transação até o alerta publicado (meta: 500 ms).
+### Uma réplica no modo leve, 60 segundos por rodada
 
 | Cenário | Erros HTTP | Alerta p95 | Alerta p99 | Alertas duplicados no tópico |
 |:---|:---|:---|:---|:---:|
-| Estável | 0 em 13.046 | 727 ms | 2,2 s | 0 de 573 |
-| `docker stop` de uma réplica | 0 em 13.413 | 180 ms | 969 ms | 0 de 898 |
-| `docker kill` de uma réplica | 0 em 13.479 | 2,5 s | 10,5 s | 0 de 628 |
+| 50 TPS, primeira rodada depois de subir | 0 em 2.691 | 15,3 s | 16,2 s | 0 de 33 |
+| 50 TPS, com Grafana | 0 em 3.001 | 261 ms | 725 ms | 0 de 67 |
+| 150 TPS, com Grafana | 0 em 8.918 | 504 ms | 1,1 s | 0 de 129 |
+| 150 TPS, com Grafana, repetição | 0 em 8.950 | 304 ms | 509 ms | 0 de 168 |
+| 150 TPS, sem Grafana | 0 em 8.883 | 1,6 s | 3,6 s | 0 de 248 |
 
-Em todas as rodadas o atraso do consumidor voltou a zero, nenhum alerta ficou pendente e a DLQ
-de entrada permaneceu vazia. **A detecção continua com uma réplica a menos, mas a meta de 500 ms
-não é garantida**, principalmente na queda brusca. É uma rodada por cenário, e a variação nesta
-máquina é alta: a rodada estável saiu pior que a de `docker stop`, e rodadas anteriores de
-`docker stop` chegaram a p99 de 12,5 s.
+### Duas réplicas no modo leve, 150 TPS, 90 segundos por rodada
+
+| Cenário | Erros HTTP | Alerta p95 | Alerta p99 | Alertas duplicados no tópico |
+|:---|:---|:---|:---|:---:|
+| Estável | 0 em 13.117 | 2,5 s | 3,0 s | 0 de 275 |
+| `docker stop` de uma réplica | 0 em 13.384 | 4,5 s | 7,2 s | 0 de 524 |
+| `docker kill` de uma réplica | 0 em 13.038 | 14,5 s | 16,7 s | 0 de 263 |
+
+Nenhum alerta ficou pendente e o atraso do consumidor voltou a zero. **A meta de 500 ms só foi
+atingida no p95 com uma réplica já aquecida, e não é garantida.** Neste notebook, a segunda
+réplica disputa memória e processador e piora a latência; ela serve para mostrar que a detecção
+continua quando uma cai. São poucas rodadas e a variação é alta: sem o Grafana, uma rodada saiu
+pior do que com ele.
 
 ### Uma instância e dependência fora
 
 | Cenário | Resultado |
 |:---|:---|
-| Ingestão REST a 300 TPS | 0% de erro; p95 da API abaixo de 50 ms |
+| Ingestão REST a 300 TPS, medido antes da correção das threads | 0% de erro; p95 da API abaixo de 50 ms |
 | Alerta a 300 TPS, três rodadas, medido antes dos canais e da autenticação | p95 de 167 a 264 ms; p99 de 279 a 470 ms |
-| Kafka parado durante o envio, uma instância | API responde 503 em cerca de 2 s; o circuit breaker abre e, com o Kafka de volta, os 40 alertas retidos são enviados |
+| Kafka parado durante o envio, uma instância, antes da correção das threads | API responde 503 em cerca de 2 s; o circuit breaker abre e, com o Kafka de volta, os 40 alertas retidos são enviados |
 
 <br>
 
