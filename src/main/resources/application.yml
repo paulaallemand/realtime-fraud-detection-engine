@@ -19,6 +19,9 @@ spring:
       group-id: motor-deteccao-fraude
       auto-offset-reset: earliest
       enable-auto-commit: false
+    listener:
+      # Confirma o offset a cada registro, só depois que o caso de uso termina.
+      ack-mode: record
     producer:
       acks: all
       properties:
