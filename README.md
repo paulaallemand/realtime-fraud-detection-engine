@@ -8,7 +8,7 @@
 ![Redis 7.4](https://img.shields.io/badge/Redis-7.4-34508F?style=flat-square&labelColor=1F2937)
 ![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-34508F?style=flat-square&labelColor=1F2937)
 ![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1-34508F?style=flat-square&labelColor=1F2937)
-![74 testes](https://img.shields.io/badge/testes-74-34508F?style=flat-square&labelColor=1F2937)
+![78 testes](https://img.shields.io/badge/testes-78-34508F?style=flat-square&labelColor=1F2937)
 
 **[Começando](#começando)** &nbsp;·&nbsp; **[API](#api-e-swagger)** &nbsp;·&nbsp; **[Arquitetura](#arquitetura)** &nbsp;·&nbsp; **[Regras](#regras-de-detecção)** &nbsp;·&nbsp; **[Resultados](#resultados-medidos)** &nbsp;·&nbsp; **[Limitações](#limitações)**
 
@@ -292,11 +292,11 @@ cada camada confere. Se algo quebrar, ela já ajuda a saber por onde começar a 
 | Camada | O que a gente confere | Execuções | Precisa de Docker |
 |:---|:---|:---:|:---:|
 | Domínio | Cada regra dispara quando deve, e só quando deve; a nota de risco fecha; o mesmo evento não vira dois alertas | 57 | não |
-| API key | Cada cliente só entra com a própria chave | 1 | não |
-| Integração | Contrato da API, o alerta do começo ao fim e o que acontece quando algo falha, com Kafka, Redis e Postgres de verdade | 15 | sim |
+| Unitários da aplicação | Cada cliente só entra com a própria chave; com o Redis fora, o limite libera em vez de travar | 2 | não |
+| Integração | Contrato da API, o alerta do começo ao fim e o que acontece quando algo falha, com Kafka, Redis e Postgres de verdade | 18 | sim |
 | Calibração | Se os pesos das regras continuam fazendo sentido em um tráfego inventado por nós | 1 | não |
 
-São 74 execuções vindas de 63 métodos: algumas rodam a mesma checagem com entradas diferentes. Os
+São 78 execuções vindas de 67 métodos: algumas rodam a mesma checagem com entradas diferentes. Os
 testes de integração dividem um único contexto Spring e um único conjunto de containers, então você
 paga essa subida uma vez só. Eles são os mais demorados, mas valem o café: foi um deles que
 mostrou, na prática, o mesmo alerta saindo repetido quando duas instâncias disputavam a fila.
