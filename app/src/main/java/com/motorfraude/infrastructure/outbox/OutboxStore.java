@@ -6,7 +6,10 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -73,9 +76,8 @@ public class OutboxStore {
 
     public void fail(Pending p, Throwable e) {
         int attempts = p.attempts() + 1;
-        if (attempts >= props.outbox().maxAttempts()) {
-            log.error("alerta esgotou as tentativas no canal {}; indo para a DLQ: {}", p.channel(), e.getMessage());
-            kafka.send(props.topics().alertsDlq(), p.customerId(), p.payload());
+        if (attempts >= props.outbox().maxAttempts() && deadLetter(p)) {
+            log.error("alerta esgotou as tentativas no canal {} e foi para a DLQ: {}", p.channel(), e.getMessage());
             jdbc.sql("UPDATE outbox SET status = 'DEAD', attempts = :attempts, last_error = :err WHERE id = :id")
                     .param("attempts", attempts).param("err", truncate(e.toString())).param("id", p.id())
                     .update();
@@ -90,6 +92,19 @@ public class OutboxStore {
                 .param("next", utc(clock.instant().plus(backoff(attempts))))
                 .param("id", p.id())
                 .update();
+    }
+
+    private boolean deadLetter(Pending p) {
+        try {
+            kafka.send(props.topics().alertsDlq(), p.customerId(), p.payload()).get(5, TimeUnit.SECONDS);
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (ExecutionException | TimeoutException | RuntimeException e) {
+            log.warn("DLQ não confirmou o alerta do canal {}; ele continua no outbox: {}", p.channel(), e.getMessage());
+            return false;
+        }
     }
 
     Duration backoff(int attempt) {
