@@ -48,7 +48,8 @@ public class RuleSync {
                 .forEach(this::apply);
     }
 
-    @KafkaListener(topics = "${fraude.topics.rules}", groupId = "motor-rules-#{T(java.util.UUID).randomUUID()}")
+    @KafkaListener(topics = "${fraude.topics.rules}", groupId = "motor-rules-#{T(java.util.UUID).randomUUID()}",
+            concurrency = "1")
     public void onRule(String payload) {
         apply(json.readValue(payload, RuleDocument.class));
     }
