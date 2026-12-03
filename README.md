@@ -20,6 +20,7 @@ Flyway · Resilience4j · springdoc-openapi · Micrometer + OpenTelemetry · Gra
   - [Tópicos Kafka](#tópicos-kafka)
   - [URLs](#urls)
 - [Arquitetura](#arquitetura)
+- [Proteção do domínio](#proteção-do-domínio)
 - [Decisões](#decisões)
 - [Testes e carga](#testes-e-carga)
 - [Estrutura do repositório](#estrutura-do-repositório)
@@ -51,7 +52,7 @@ docker compose ps -a
 Aplicação:
 
 ```bash
-./mvnw spring-boot:run
+./mvnw -pl app -am spring-boot:run
 ```
 
 Para parar: `docker compose down` (mantém os dados) ou `docker compose down -v` (apaga os volumes).
@@ -123,8 +124,17 @@ consulta o Redis para o estado do cliente (janela de velocidade e perfil) e grav
 outbox numa transação do PostgreSQL. Um despachante publica o alerta em `fraud-alerts`, com
 circuit breaker e retry com jitter.
 
-Domínio em Java puro (`domain/`), casos de uso em `application/`, adaptadores em
-`infrastructure/`.
+O projeto é um Maven multi-módulo, sem publicação de artefatos:
+
+- `domain`: regras, modelo, portas e casos de uso em Java puro. Não tem Spring, Kafka, Redis
+  nem JDBC no classpath, então uma dependência indevida nem compila.
+- `app`: adaptadores (REST, Kafka, Redis, PostgreSQL) e a aplicação Spring Boot.
+
+## Proteção do domínio
+
+O arquivo [`.github/CODEOWNERS`](.github/CODEOWNERS) exige revisão do responsável para mudanças
+em `domain/`. Para valer, troque `SEU-USUARIO-GITHUB` pelo seu login e ative no GitHub, na
+proteção do branch `main`, a opção de exigir revisão dos code owners.
 
 ## Decisões
 
@@ -137,7 +147,7 @@ Decisões formais ficam em [`docs/adr/`](docs/adr/). As regras, seus pesos e lim
 ./mvnw test
 ```
 
-- Unitários (`domain/`, `application/`): condições de regra, score, severidade, ID
+- Unitários (módulo `domain`): condições de regra, score, severidade, ID
   determinístico do alerta e o caso de uso com Redis e Postgres falsos.
 - Integração com Testcontainers (Kafka, Redis e PostgreSQL reais): fluxo ponta a ponta,
   reentrega sem alerta duplicado, API REST (202, 400, 415, 429, 503), velocidade com estado
@@ -151,7 +161,9 @@ Carga com k6: veja [`infra/k6/README.md`](infra/k6/README.md).
 docker-compose.yml          infraestrutura local
 infra/kafka/                script de criação dos tópicos
 infra/k6/                   script de carga
-src/main/resources/         application.yml e migrações Flyway
+domain/                     módulo do domínio (Java puro)
+app/                        módulo da aplicação (adaptadores, application.yml, Flyway)
+.github/CODEOWNERS          revisão obrigatória do domínio
 docs/adr/                   registros de decisão de arquitetura
 docs/contracts/             JSON Schemas dos eventos
 ```
