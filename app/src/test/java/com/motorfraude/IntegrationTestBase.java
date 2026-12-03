@@ -31,7 +31,8 @@ import com.motorfraude.infrastructure.notification.SimulatedPushChannel;
 @SpringBootTest(properties = {
         "fraude.consumer.retry-initial=20ms",
         "fraude.consumer.retry-max=100ms",
-        "fraude.consumer.max-retries=3"
+        "fraude.consumer.max-retries=3",
+        "spring.data.redis.timeout=2s"
 })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
