@@ -82,6 +82,9 @@ services:
       - "3000:3000"
       - "4317:4317"
       - "4318:4318"
+    volumes:
+      - ./infra/grafana/motor.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/motor.yaml:ro
+      - ./infra/grafana/motor.json:/otel-lgtm/motor/motor.json:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:3000/api/health > /dev/null || exit 1"]
       interval: 10s
