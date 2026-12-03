@@ -14,7 +14,7 @@
 
 </div>
 
-Motor de detecção de transações suspeitas em tempo real. Consome eventos de transação do Kafka,
+[Repositório](https://github.com/paulaallemand/realtime-fraud-detection-engine) do motor de detecção de transações suspeitas em tempo real. Consome eventos de transação do Kafka,
 avalia regras de fraude e publica alertas, com estado de curto prazo no Redis, persistência no
 PostgreSQL e observabilidade com OpenTelemetry.
 
@@ -50,6 +50,10 @@ PostgreSQL e observabilidade com OpenTelemetry.
 - Maven não é necessário: o projeto usa o Maven Wrapper (`./mvnw`)
 
 ### Como subir
+
+```bash
+git clone https://github.com/paulaallemand/realtime-fraud-detection-engine.git
+```
 
 Infraestrutura (Kafka, Redis, PostgreSQL, Grafana LGTM) e criação dos tópicos:
 
@@ -169,8 +173,9 @@ flowchart LR
 ## Proteção do domínio
 
 O arquivo [`.github/CODEOWNERS`](.github/CODEOWNERS) exige revisão do responsável para mudanças
-em `domain/`. Para valer, troque `SEU-USUARIO-GITHUB` pelo seu login e ative no GitHub, na
-proteção do branch `main`, a opção de exigir revisão dos code owners.
+em `domain/`. O login `@paulaallemand` é um exemplo e deve ser trocado por quem for revisar; para
+valer, a pessoa precisa de acesso de escrita ao repositório e a proteção do branch `main` precisa
+exigir revisão dos code owners.
 
 ## Decisões
 
