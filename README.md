@@ -80,16 +80,40 @@ docs/contracts/             JSON Schemas dos eventos
 
 ## Arquitetura
 
-_A preencher._
+Um evento de transação entra pelo Kafka (tópico `transactions`, chave `customerId`) ou pela API
+REST (`POST /api/v1/transactions`, que responde 202 e publica no mesmo tópico). O consumidor
+avalia as regras em memória, consulta o Redis para o estado do cliente (janela de velocidade e
+perfil) e grava o alerta e o outbox numa transação do PostgreSQL. Um despachante publica o
+alerta em `fraud-alerts`, com circuit breaker e retry com jitter.
+
+Domínio em Java puro (`domain/`), casos de uso em `application/`, adaptadores em
+`infrastructure/`. As regras e seus números estão em [`docs/regras.md`](docs/regras.md).
 
 ## Decisões
 
-_A preencher. Decisões formais ficam em [`docs/adr/`](docs/adr/)._
+Decisões formais ficam em [`docs/adr/`](docs/adr/). Os pesos e limiares das regras estão em [`docs/regras.md`](docs/regras.md).
 
 ## Testes
 
-_A preencher._
+```bash
+./mvnw test
+```
+
+- Unitários (`domain/`, `application/`): cada condição de regra, score, severidade, ID
+  determinístico do alerta, e o caso de uso com Redis e Postgres falsos (degradação).
+- Integração com Testcontainers (Kafka, Redis e PostgreSQL reais): fluxo ponta a ponta,
+  reentrega não duplica alerta, API REST (202, 400, 415, 429, 503), velocidade com estado real,
+  DLQ para evento inválido e recarga de regra sem reiniciar.
+
+Os testes de integração precisam do Docker rodando.
 
 ## Limitações
 
-_A preencher._
+- Infraestrutura em instância única no Docker Compose: Kafka, Redis e PostgreSQL sem réplica.
+- Canais externos (push e e-mail) não estão implementados; o limitador de saída e os bulkheads
+  estão configurados mas sem canal real para proteger.
+- Os pesos e limiares das regras são pontos de partida, não calibrados com dados reais.
+- Sem conversão de moeda: transações em outra moeda não disparam a regra de valor.
+- Carga: o k6 mede a vazão de uma instância. Os 25 mil TPS do enunciado são uma extrapolação
+  horizontal, não um teste medido.
+- Sem autenticação JWT nem TLS: a API aceita o cabeçalho `X-Client-Id` sem validar a origem.
