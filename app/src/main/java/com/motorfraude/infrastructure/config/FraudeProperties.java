@@ -12,7 +12,11 @@ public record FraudeProperties(
         Duration stateMaxWindow,
         RateLimit rateLimit,
         Outbox outbox,
-        Security security) {
+        Security security,
+        Consumer consumer) {
+
+    public record Consumer(Duration retryInitial, Duration retryMax, int maxRetries) {
+    }
 
     public record Security(Map<String, String> apiKeys) {
     }

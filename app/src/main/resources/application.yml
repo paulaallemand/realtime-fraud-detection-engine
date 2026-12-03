@@ -65,6 +65,10 @@ fraude:
     rules: rules
     alerts: fraud-alerts
     alerts-dlq: fraud-alerts-dlq
+  consumer:
+    retry-initial: 500ms
+    retry-max: 30s
+    max-retries: 4
   dedup-ttl: PT2H
   state-max-window: PT1H
   rate-limit:
