@@ -103,7 +103,7 @@ services:
     build: .
     deploy:
       replicas: ${APP_REPLICAS:-1}
-    mem_limit: ${APP_MEMORY:-640m}
+    mem_limit: ${APP_MEMORY:-768m}
     stop_grace_period: 30s
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx${APP_HEAP:-256m}"
