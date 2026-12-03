@@ -2,12 +2,15 @@ package com.motorfraude.infrastructure.persistence;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.motorfraude.domain.model.Alert;
+import com.motorfraude.domain.model.Severity;
 import com.motorfraude.domain.port.AlertRepository;
 import com.motorfraude.infrastructure.messaging.AlertMessage;
 
@@ -49,14 +52,29 @@ public class JdbcAlertRepository implements AlertRepository {
             return false;
         }
 
-        jdbc.sql("""
-                        INSERT INTO outbox (alert_id, channel, payload)
-                        VALUES (:alertId, 'FRAUD_ALERTS', CAST(:payload AS jsonb))
-                        """)
-                .param("alertId", alert.alertId())
-                .param("payload", json.writeValueAsString(AlertMessage.from(alert)))
-                .update();
+        String payload = json.writeValueAsString(AlertMessage.from(alert));
+        for (String channel : channelsFor(alert.severity())) {
+            jdbc.sql("""
+                            INSERT INTO outbox (alert_id, channel, payload)
+                            VALUES (:alertId, :channel, CAST(:payload AS jsonb))
+                            """)
+                    .param("alertId", alert.alertId())
+                    .param("channel", channel)
+                    .param("payload", payload)
+                    .update();
+        }
         return true;
+    }
+
+    private static List<String> channelsFor(Severity severity) {
+        List<String> channels = new ArrayList<>(List.of("FRAUD_ALERTS"));
+        if (severity.compareTo(Severity.MEDIUM) >= 0) {
+            channels.add("PUSH");
+        }
+        if (severity.compareTo(Severity.HIGH) >= 0) {
+            channels.add("EMAIL");
+        }
+        return channels;
     }
 
     private static OffsetDateTime utc(java.time.Instant instant) {

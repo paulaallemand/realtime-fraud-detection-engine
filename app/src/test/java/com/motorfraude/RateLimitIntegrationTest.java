@@ -30,6 +30,11 @@ class RateLimitIntegrationTest {
 
     @Test
     void terceiraChamadaSeguidaRecebe429ComRetryAfter() throws Exception {
+        mvc.perform(post("/api/v1/transactions")
+                        .header("X-Client-Id", "aquecimento-" + UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(evento()))
+                .andExpect(status().isAccepted());
         String produtor = "rl-" + UUID.randomUUID();
         for (int i = 0; i < 2; i++) {
             mvc.perform(post("/api/v1/transactions")
