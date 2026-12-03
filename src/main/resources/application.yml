@@ -17,6 +17,7 @@ spring:
       enable-auto-commit: false
     listener:
       ack-mode: record
+      concurrency: 6
     producer:
       acks: all
       properties:
@@ -64,8 +65,8 @@ fraude:
         capacity: 40
         refill-per-second: 20
   outbox:
-    poll-interval: 200ms
-    poll-jitter: 100ms
+    poll-interval: 100ms
+    poll-jitter: 25ms
     batch-size: 100
     max-attempts: 8
     backoff-initial: 1s
