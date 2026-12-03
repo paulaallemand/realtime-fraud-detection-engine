@@ -15,6 +15,10 @@ spring:
       group-id: motor-deteccao-fraude
       auto-offset-reset: earliest
       enable-auto-commit: false
+      properties:
+        partition.assignment.strategy: org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+        session.timeout.ms: 10000
+        heartbeat.interval.ms: 3000
     listener:
       ack-mode: record
       concurrency: 6
