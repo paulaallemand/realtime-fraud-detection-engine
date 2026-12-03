@@ -1,6 +1,7 @@
 package com.motorfraude.infrastructure.messaging;
 
 import java.time.Duration;
+import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,8 +41,14 @@ public class KafkaErrorHandlingConfig {
             log.error("mensagem enviada para DLQ: topico={} offset={} motivo={}",
                     record.topic(), record.offset(), ex.getMessage());
             if (record.topic().equals(props.topics().transactions())) {
-                kafka.send(props.topics().transactionsDlq(), String.valueOf(record.key()),
-                        String.valueOf(record.value()));
+                // Espera a confirmação da DLQ antes de liberar o offset: se o envio falhar,
+                // a exceção sobe e o evento é reprocessado, em vez de sumir.
+                try {
+                    kafka.send(props.topics().transactionsDlq(), String.valueOf(record.key()),
+                            String.valueOf(record.value())).get(10, TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    throw new IllegalStateException("falha ao enviar para a DLQ", e);
+                }
             }
         };
 
