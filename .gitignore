@@ -47,3 +47,6 @@ bin/
 !.env.example
 
 HELP.md
+
+*.md
+!/README.md
