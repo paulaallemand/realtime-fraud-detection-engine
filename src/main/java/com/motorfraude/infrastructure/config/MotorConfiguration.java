@@ -3,6 +3,7 @@ package com.motorfraude.infrastructure.config;
 import java.time.Clock;
 
 import org.springframework.context.annotation.Bean;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
@@ -20,6 +21,7 @@ import com.motorfraude.domain.rule.RuleRegistry;
  */
 @Configuration
 @EnableScheduling
+@EnableConfigurationProperties(FraudeProperties.class)
 public class MotorConfiguration {
 
     @Bean
