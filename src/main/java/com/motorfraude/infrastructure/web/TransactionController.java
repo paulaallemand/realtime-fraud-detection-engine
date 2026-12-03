@@ -19,11 +19,20 @@ import com.motorfraude.infrastructure.config.FraudeProperties;
 import com.motorfraude.infrastructure.messaging.TransactionEvent;
 import com.motorfraude.infrastructure.redis.RedisRateLimiter;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import tools.jackson.databind.ObjectMapper;
 
 @RestController
 @RequestMapping("/api/v1/transactions")
+@Tag(name = "Transações", description = "Ingestão de transações para análise de fraude")
 public class TransactionController {
 
     private final KafkaTemplate<String, String> kafka;
@@ -39,9 +48,36 @@ public class TransactionController {
         this.props = props;
     }
 
+    @Operation(
+            summary = "Envia uma transação para análise",
+            description = "Responde 202 assim que o evento está gravado no Kafka. O veredito sai depois, "
+                    + "de forma assíncrona, no tópico fraud-alerts.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "202", description = "Transação aceita",
+                    content = @Content(schema = @Schema(implementation = Map.class),
+                            examples = @ExampleObject(name = "aceita",
+                                    value = "{\"transactionId\":\"5f1c2d3e-8a4b-4c6d-9e0f-1a2b3c4d5e6f\"}"))),
+            @ApiResponse(responseCode = "400", description = "Dados inválidos (campo faltando, valor negativo, moeda fora do padrão ISO 4217)",
+                    content = @Content(schema = @Schema(implementation = Map.class),
+                            examples = @ExampleObject(name = "inválida",
+                                    value = "{\"erro\":\"moeda deve ser ISO 4217 (3 letras maiúsculas): brl\"}"))),
+            @ApiResponse(responseCode = "429", description = "Cliente excedeu o limite de requisições; repita após o tempo do cabeçalho Retry-After",
+                    headers = @io.swagger.v3.oas.annotations.headers.Header(name = "Retry-After",
+                            description = "Segundos até uma nova tentativa", schema = @Schema(type = "integer"))),
+            @ApiResponse(responseCode = "503", description = "Kafka indisponível; a transação não foi gravada, repita após o tempo do cabeçalho Retry-After",
+                    headers = @io.swagger.v3.oas.annotations.headers.Header(name = "Retry-After",
+                            description = "Segundos até uma nova tentativa", schema = @Schema(type = "integer")),
+                    content = @Content(schema = @Schema(implementation = Map.class),
+                            examples = @ExampleObject(name = "kafka fora",
+                                    value = "{\"erro\":\"broker indisponível, tente novamente\"}")))
+    })
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> ingest(@RequestHeader("X-Client-Id") String clientId,
-                                    @Valid @RequestBody TransactionEvent event) {
+    public ResponseEntity<?> ingest(
+            @Parameter(in = io.swagger.v3.oas.annotations.enums.ParameterIn.HEADER, required = true,
+                    description = "Identificador do produtor (em produção virá do JWT)",
+                    example = "pix-gateway")
+            @RequestHeader("X-Client-Id") String clientId,
+            @Valid @RequestBody TransactionEvent event) {
         RedisRateLimiter.Decision decision = limiter.tryConsume("ingestion:" + clientId, props.rateLimit().ingestion());
         if (!decision.allowed()) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
