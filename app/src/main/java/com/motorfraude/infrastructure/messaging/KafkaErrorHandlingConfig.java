@@ -20,6 +20,7 @@ import org.springframework.util.backoff.ExponentialBackOff;
 
 import com.motorfraude.infrastructure.config.FraudeProperties;
 import com.motorfraude.infrastructure.metrics.FraudMetrics;
+import com.motorfraude.infrastructure.privacy.PersonalData;
 
 import tools.jackson.core.JacksonException;
 
@@ -36,8 +37,8 @@ public class KafkaErrorHandlingConfig {
                     record.topic(), record.offset(), ex.getMessage());
             if (record.topic().equals(props.topics().transactions())) {
                 try {
-                    kafka.send(props.topics().transactionsDlq(), String.valueOf(record.key()),
-                            String.valueOf(record.value())).get(10, TimeUnit.SECONDS);
+                    kafka.send(props.topics().transactionsDlq(), PersonalData.mask(String.valueOf(record.key())),
+                            PersonalData.mask(String.valueOf(record.value()))).get(10, TimeUnit.SECONDS);
                     metrics.deadLettered(props.topics().transactionsDlq());
                 } catch (Exception e) {
                     throw new IllegalStateException("falha ao enviar para a DLQ", e);

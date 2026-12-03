@@ -13,6 +13,7 @@ import com.motorfraude.domain.model.Channel;
 import com.motorfraude.domain.model.GeoLocation;
 import com.motorfraude.domain.model.Money;
 import com.motorfraude.domain.model.Transaction;
+import com.motorfraude.infrastructure.privacy.PersonalData;
 
 public record TransactionEvent(
         @NotNull UUID transactionId,
@@ -32,6 +33,9 @@ public record TransactionEvent(
     }
 
     public Transaction toDomain() {
+        if (PersonalData.isDocumentOrCard(customerId) || PersonalData.isDocumentOrCard(deviceId)) {
+            throw new IllegalArgumentException("use um identificador interno, nunca CPF ou número de cartão");
+        }
         return new Transaction(transactionId, customerId, Money.of(amount, currency), merchantId,
                 merchantCategory, channel, deviceId,
                 location == null ? null : new GeoLocation(location.lat(), location.lon()),
