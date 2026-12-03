@@ -1,13 +1,26 @@
-# Motor de Detecção de Fraude
+<div align="center">
 
-Motor de detecção de transações suspeitas em tempo real. Consome eventos de transação
-do Kafka, avalia regras de fraude e publica alertas, com estado de curto prazo no Redis,
-persistência no PostgreSQL e observabilidade ponta a ponta com OpenTelemetry.
+![Motor de Detecção de Fraude](docs/banner.png)
 
-**Stack:** Java 21 · Spring Boot 4.0 · Apache Kafka (KRaft) · Redis 7.4 · PostgreSQL 16 ·
-Flyway · Resilience4j · springdoc-openapi · Micrometer + OpenTelemetry · Grafana LGTM
+![Java 21](https://img.shields.io/badge/Java-21-0033FF?style=flat-square&labelColor=000D3C)
+![Spring Boot 4.0](https://img.shields.io/badge/Spring_Boot-4.0-0033FF?style=flat-square&labelColor=000D3C)
+![Kafka 3.9](https://img.shields.io/badge/Kafka-3.9-0033FF?style=flat-square&labelColor=000D3C)
+![Redis 7.4](https://img.shields.io/badge/Redis-7.4-0033FF?style=flat-square&labelColor=000D3C)
+![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-0033FF?style=flat-square&labelColor=000D3C)
+![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1-0033FF?style=flat-square&labelColor=000D3C)
+![testes 95](https://img.shields.io/badge/testes-95-0033FF?style=flat-square&labelColor=000D3C)
 
-![Diagrama de arquitetura](docs/arquitetura.png)
+[Começando](#começando) · [API](#api-e-swagger) · [Arquitetura](#arquitetura) · [Resultados](#resultados-medidos) · [Limitações](#limitações)
+
+</div>
+
+Motor de detecção de transações suspeitas em tempo real. Consome eventos de transação do Kafka,
+avalia regras de fraude e publica alertas, com estado de curto prazo no Redis, persistência no
+PostgreSQL e observabilidade com OpenTelemetry.
+
+| Regras como dados | Idempotência em camadas | Degradação controlada |
+|---|---|---|
+| Definições versionadas em JSON, recarregadas pelo tópico `rules` sem novo deploy | Produtor idempotente, deduplicação no Redis e `UNIQUE` no PostgreSQL | Redis fora gera avaliação parcial; Kafka fora devolve 503 e o outbox aguarda |
 
 ## Índice
 
@@ -23,6 +36,7 @@ Flyway · Resilience4j · springdoc-openapi · Micrometer + OpenTelemetry · Gra
 - [Proteção do domínio](#proteção-do-domínio)
 - [Decisões](#decisões)
 - [Testes e carga](#testes-e-carga)
+- [Resultados medidos](#resultados-medidos)
 - [Estrutura do repositório](#estrutura-do-repositório)
 - [Limitações](#limitações)
 - [Referências](#referências)
@@ -75,6 +89,8 @@ Com a aplicação no ar, a documentação interativa fica em
 http://localhost:8080/swagger-ui.html e a especificação em
 http://localhost:8080/v3/api-docs.
 
+![Swagger UI com o endpoint de ingestão](docs/swagger.png)
+
 Enviar uma transação:
 
 ```bash
@@ -118,6 +134,8 @@ docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server loca
 
 ## Arquitetura
 
+![Diagrama de arquitetura](docs/arquitetura.png)
+
 Um evento de transação entra pelo Kafka (tópico `transactions`, chave `customerId`) ou pela API
 REST, que responde 202 e publica no mesmo tópico. O consumidor avalia as regras em memória,
 consulta o Redis para o estado do cliente (janela de velocidade e perfil) e grava o alerta e o
@@ -129,6 +147,24 @@ O projeto é um Maven multi-módulo, sem publicação de artefatos:
 - `domain`: regras, modelo, portas e casos de uso em Java puro. Não tem Spring, Kafka, Redis
   nem JDBC no classpath, então uma dependência indevida nem compila.
 - `app`: adaptadores (REST, Kafka, Redis, PostgreSQL) e a aplicação Spring Boot.
+
+### Caminho de uma transação
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#e5ecff','primaryBorderColor':'#0033ff','primaryTextColor':'#000d3c','lineColor':'#000d3c'}}}%%
+flowchart LR
+    A[API REST ou tópico transactions] --> B{Já processada?}
+    B -- sim --> Z[Ignora]
+    B -- não --> C[Estado do cliente no Redis]
+    C -- Redis fora --> D[Avaliação parcial]
+    C --> E[Motor de regras]
+    D --> E
+    E -- score abaixo de 0,3 --> F[Sem alerta]
+    E -- suspeita --> G[(Alerta e outbox no PostgreSQL)]
+    G --> H[Despachante com circuit breaker]
+    H --> I[Tópico fraud-alerts]
+    H -- tentativas esgotadas --> J[fraud-alerts-dlq]
+```
 
 ## Proteção do domínio
 
@@ -155,6 +191,19 @@ Decisões formais ficam em [`docs/adr/`](docs/adr/). As regras, seus pesos e lim
 
 Carga com k6: veja [`infra/k6/README.md`](infra/k6/README.md).
 
+## Resultados medidos
+
+Medidos em um notebook, com uma instância da aplicação e a infraestrutura no Docker. Não
+representam produção.
+
+| Cenário | Resultado |
+|---|---|
+| Ingestão REST a 300 TPS | 0% de erro; p95 da API abaixo de 50 ms |
+| Horário da transação até o alerta publicado, 300 TPS, três rodadas | p95 entre 167 e 264 ms; p99 entre 279 e 470 ms (meta: 500 ms) |
+| Kafka parado durante o envio | API responde 503 em cerca de 2 s; o circuit breaker abre e, com o Kafka de volta, os 40 alertas retidos são enviados |
+
+Os 25 mil TPS do enunciado não foram medidos.
+
 ## Estrutura do repositório
 
 ```
@@ -180,6 +229,11 @@ docs/contracts/             JSON Schemas dos eventos
 
 ## Referências
 
-A organização deste README (índice, visão geral com diagrama, instruções curtas para subir,
-exemplos de uso e links para documentos detalhados) segue as recomendações reunidas em
-[matiassingers/awesome-readme](https://github.com/matiassingers/awesome-readme).
+Organização e visual inspirados nos exemplos de
+[matiassingers/awesome-readme](https://github.com/matiassingers/awesome-readme) e no modelo
+[othneildrew/Best-README-Template](https://github.com/othneildrew/Best-README-Template)
+(cabeçalho centralizado, badges, índice, instruções de uso e capturas de tela).
+
+---
+
+Readme feito com auxílio do Claude (Anthropic)
