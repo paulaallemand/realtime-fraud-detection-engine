@@ -22,6 +22,7 @@ spring:
       acks: all
       properties:
         enable.idempotence: true
+        max.block.ms: 2000
 
   data:
     redis:
