@@ -14,7 +14,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.motorfraude.infrastructure.config.FraudeProperties;
 
@@ -36,9 +37,12 @@ public class OutboxDispatcher {
     private final CircuitBreaker breaker;
     private final Clock clock;
     private final Timer latency;
+    private final TransactionTemplate transaction;
 
     public OutboxDispatcher(OutboxStore store, KafkaTemplate<String, String> kafka, FraudeProperties props,
-                            CircuitBreakerRegistry breakers, Clock clock, MeterRegistry meters) {
+                            CircuitBreakerRegistry breakers, Clock clock, MeterRegistry meters,
+                            PlatformTransactionManager transactionManager) {
+        this.transaction = new TransactionTemplate(transactionManager);
         this.store = store;
         this.kafka = kafka;
         this.props = props;
@@ -60,8 +64,11 @@ public class OutboxDispatcher {
         dispatchBatch();
     }
 
-    @Transactional
     public int dispatchBatch() {
+        return transaction.execute(status -> publishLockedBatch());
+    }
+
+    private int publishLockedBatch() {
         List<OutboxStore.Pending> batch = store.lockPending(List.of("FRAUD_ALERTS"));
         List<CompletableFuture<?>> sends = batch.stream().<CompletableFuture<?>>map(this::send).toList();
 
