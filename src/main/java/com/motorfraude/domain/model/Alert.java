@@ -10,15 +10,6 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-/**
- * Alerta gerado para uma transação suspeita. É uma entidade: tem identidade (alertId).
- *
- * <p>O {@code alertId} é determinístico: um UUID v5 calculado sobre o transactionId e as regras
- * (id e versão) que dispararam. Reprocessar o mesmo evento gera o mesmo ID, e a restrição UNIQUE
- * no Postgres descarta a duplicata. O mesmo ID viaja para os canais, que também podem deduplicar.
- *
- * @param partial true quando parte das regras não pôde ser avaliada (ex.: Redis fora).
- */
 public record Alert(
         UUID alertId,
         UUID transactionId,
@@ -30,7 +21,6 @@ public record Alert(
         Instant transactionTimestamp,
         Instant createdAt) {
 
-    /** Namespace fixo do motor para os UUID v5. Nunca mudar: os IDs de alertas mudariam junto. */
     static final UUID NAMESPACE = UUID.fromString("6f1c2a54-3b8e-4f0e-9a7d-2c5e8b1d4a90");
 
     public Alert {
@@ -53,7 +43,6 @@ public record Alert(
         return hits.stream().map(RuleHit::ruleId).toList();
     }
 
-    /** Mesma transação + mesmas regras e versões = mesmo ID, em qualquer ordem e em qualquer instância. */
     static UUID deterministicId(UUID transactionId, List<RuleHit> hits) {
         String rules = hits.stream()
                 .sorted(Comparator.comparing(RuleHit::ruleId))
@@ -62,14 +51,13 @@ public record Alert(
         return uuidV5(NAMESPACE, transactionId + "|" + rules);
     }
 
-    /** UUID v5 (RFC 9562): SHA-1 de namespace + nome, com os bits de versão e variante ajustados. */
     static UUID uuidV5(UUID namespace, String name) {
         try {
             MessageDigest sha1 = MessageDigest.getInstance("SHA-1");
             sha1.update(toBytes(namespace));
             byte[] hash = sha1.digest(name.getBytes(StandardCharsets.UTF_8));
-            hash[6] = (byte) ((hash[6] & 0x0f) | 0x50); // versão 5
-            hash[8] = (byte) ((hash[8] & 0x3f) | 0x80); // variante RFC
+            hash[6] = (byte) ((hash[6] & 0x0f) | 0x50);
+            hash[8] = (byte) ((hash[8] & 0x3f) | 0x80);
             long msb = 0;
             long lsb = 0;
             for (int i = 0; i < 8; i++) msb = (msb << 8) | (hash[i] & 0xff);

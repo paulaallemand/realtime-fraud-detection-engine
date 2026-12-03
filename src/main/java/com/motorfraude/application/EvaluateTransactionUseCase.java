@@ -16,33 +16,12 @@ import com.motorfraude.domain.rule.EvaluationResult;
 import com.motorfraude.domain.rule.RuleEngine;
 import com.motorfraude.domain.rule.RuleRegistry;
 
-/**
- * Caso de uso central: avaliar uma transação e, se suspeita, gerar o alerta.
- *
- * <p>Ordem das operações (é ela que garante "efetivamente uma vez"):
- * <ol>
- *   <li>Deduplicação rápida no Redis: se já processada, sai sem gastar CPU com regras.</li>
- *   <li>Registra a transação no estado do cliente e lê o estado (uma ida ao Redis).</li>
- *   <li>Avalia as regras em memória.</li>
- *   <li>Se suspeita, grava alerta + outbox numa transação do Postgres (UNIQUE barra duplicata).</li>
- *   <li>Marca como processada no Redis.</li>
- * </ol>
- * Só depois que este método retorna o consumidor confirma o offset no Kafka. Se o processo morrer
- * no meio, o evento é reentregue e os passos 2 e 4 são idempotentes.
- *
- * <p>Degradação graciosa: Redis fora não para o motor. A deduplicação recai no UNIQUE do Postgres
- * e as regras que precisam de estado são puladas (alerta marcado como parcial). Postgres fora,
- * sim, propaga o erro: o offset não é confirmado e o evento espera no Kafka; nada se perde.
- *
- * <p>Java puro, sem Spring: testável sem subir nada.
- */
 public class EvaluateTransactionUseCase {
 
     private static final Logger log = System.getLogger(EvaluateTransactionUseCase.class.getName());
 
     public enum Status { DUPLICATE, CLEAN, ALERT_CREATED, ALERT_ALREADY_EXISTED }
 
-    /** O que aconteceu com a transação, para métricas e logs. */
     public record Outcome(Status status, EvaluationResult evaluation, Optional<Alert> alert) {
 
         static Outcome duplicate() {
@@ -82,7 +61,7 @@ public class EvaluateTransactionUseCase {
         if (result.isSuspicious()) {
             Alert alert = Alert.create(tx, result.hits(), result.score(), result.severity().orElseThrow(),
                     result.isPartial(), clock.instant());
-            boolean inserted = alerts.saveWithOutbox(alert); // falha aqui propaga: o Kafka reentrega
+            boolean inserted = alerts.saveWithOutbox(alert);
             outcome = new Outcome(inserted ? Status.ALERT_CREATED : Status.ALERT_ALREADY_EXISTED, result, Optional.of(alert));
         } else {
             outcome = new Outcome(Status.CLEAN, result, Optional.empty());

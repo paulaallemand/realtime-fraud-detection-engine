@@ -14,12 +14,6 @@ import com.motorfraude.domain.model.GeoLocation;
 import com.motorfraude.domain.model.Money;
 import com.motorfraude.domain.model.Transaction;
 
-/**
- * Evento de transação, o mesmo formato para a API REST e para o tópico transactions.
- * Segue docs/contracts/transaction-event.schema.json.
- *
- * <p>Bean Validation cobre o formato; {@link #toDomain()} cobre as invariantes do domínio.
- */
 public record TransactionEvent(
         @NotNull UUID transactionId,
         @NotBlank String customerId,

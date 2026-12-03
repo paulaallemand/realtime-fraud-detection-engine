@@ -5,7 +5,6 @@ import java.util.Set;
 
 import com.motorfraude.domain.model.Transaction;
 
-/** Lista de bloqueio: dispara se o comerciante ou o dispositivo da transação está na lista. */
 public record Blocklist(Field field, Set<String> values) implements Condition {
 
     public enum Field { MERCHANT, DEVICE }
@@ -13,7 +12,7 @@ public record Blocklist(Field field, Set<String> values) implements Condition {
     public Blocklist {
         Objects.requireNonNull(field, "field");
         if (values == null || values.isEmpty()) throw new IllegalArgumentException("lista de bloqueio vazia");
-        values = Set.copyOf(values); // HashSet imutável: busca O(1)
+        values = Set.copyOf(values);
     }
 
     @Override

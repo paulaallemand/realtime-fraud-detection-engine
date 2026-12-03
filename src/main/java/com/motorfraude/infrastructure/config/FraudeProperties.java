@@ -5,7 +5,6 @@ import java.util.Map;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/** Configuração do motor, prefixo {@code fraude} no application.yml. */
 @ConfigurationProperties(prefix = "fraude")
 public record FraudeProperties(
         Topics topics,

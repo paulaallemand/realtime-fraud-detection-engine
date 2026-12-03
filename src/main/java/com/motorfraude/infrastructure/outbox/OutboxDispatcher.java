@@ -21,19 +21,6 @@ import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 
-/**
- * Despachante do outbox: lê alertas pendentes e publica em fraud-alerts.
- *
- * <ul>
- *   <li>Pega as linhas com {@code FOR UPDATE SKIP LOCKED}: duas instâncias não enviam a mesma.</li>
- *   <li>Sucesso: marca SENT.</li>
- *   <li>Falha: agenda nova tentativa com backoff exponencial e jitter. Esgotadas as tentativas,
- *       marca DEAD e manda para a DLQ de alertas.</li>
- *   <li>Circuit breaker aberto: para o lote e deixa tudo PENDING. Nada se perde; o alerta sai
- *       quando o Kafka voltar.</li>
- * </ul>
- * Entrega at-least-once: o consumidor final deduplica pelo alertId, que é determinístico.
- */
 @Component
 public class OutboxDispatcher {
 
@@ -59,7 +46,6 @@ public class OutboxDispatcher {
 
     @Scheduled(fixedDelayString = "${fraude.outbox.poll-interval}")
     public void tick() throws InterruptedException {
-        // Jitter no polling: instâncias não consultam o banco no mesmo instante.
         long jitter = props.outbox().pollJitter().toMillis();
         if (jitter > 0) {
             Thread.sleep(ThreadLocalRandom.current().nextLong(jitter));
@@ -133,7 +119,6 @@ public class OutboxDispatcher {
                 .update();
     }
 
-    /** Backoff exponencial (initial * 2^(n-1), limitado ao máximo) com até 20% de jitter. */
     Duration backoff(int attempt) {
         Duration initial = props.outbox().backoffInitial();
         Duration max = props.outbox().backoffMax();

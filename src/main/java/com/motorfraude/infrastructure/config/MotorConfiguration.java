@@ -15,10 +15,6 @@ import com.motorfraude.domain.rule.RuleEngine;
 import com.motorfraude.domain.rule.RuleParser;
 import com.motorfraude.domain.rule.RuleRegistry;
 
-/**
- * Liga o domínio e a aplicação (Java puro) aos adaptadores do Spring.
- * O domínio não conhece esta classe: a dependência aponta só para dentro.
- */
 @Configuration
 @EnableScheduling
 @EnableConfigurationProperties(FraudeProperties.class)

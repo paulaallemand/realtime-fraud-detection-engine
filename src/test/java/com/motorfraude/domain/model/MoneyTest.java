@@ -14,7 +14,6 @@ class MoneyTest {
 
     @Test
     void naoPerdePrecisaoComoDouble() {
-        // Em double, 0.1 + 0.2 = 0.30000000000000004
         Money soma = new Money(Money.of("0.1", "BRL").amount().add(Money.of("0.2", "BRL").amount()), "BRL");
         assertThat(soma).isEqualTo(Money.of("0.3", "BRL"));
     }

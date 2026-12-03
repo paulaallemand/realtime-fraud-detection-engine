@@ -30,7 +30,7 @@ class ConditionsTest {
 
         @Test
         void disparaSoAcimaDoLimite() {
-            assertThat(regra.test(semEstado(tx("10000.00")))).isFalse(); // igual não dispara
+            assertThat(regra.test(semEstado(tx("10000.00")))).isFalse();
             assertThat(regra.test(semEstado(tx("10000.01")))).isTrue();
         }
 
@@ -48,7 +48,6 @@ class ConditionsTest {
 
         @Test
         void cincoEmDoisMinutosDispara() {
-            // 5 transações espaçadas de 29 s: a mais antiga está a 116 s, dentro da janela
             assertThat(regra.test(EvaluationContext.withState(tx("10"), stateWithRecent(5, 29)))).isTrue();
         }
 
@@ -59,7 +58,6 @@ class ConditionsTest {
 
         @Test
         void transacaoForaDaJanelaNaoConta() {
-            // espaçadas de 30 s: a 5ª está a exatamente 120 s, fora de (agora - 2 min, agora]
             assertThat(regra.test(EvaluationContext.withState(tx("10"), stateWithRecent(5, 30)))).isFalse();
         }
 
@@ -75,7 +73,6 @@ class ConditionsTest {
 
         @Test
         void acimaDeCincoVezesAMediaDispara() {
-            // média = 1000 / 10 = 100; limite = 500
             assertThat(regra.test(EvaluationContext.withState(tx("500.00"), profile(10, "1000", true)))).isFalse();
             assertThat(regra.test(EvaluationContext.withState(tx("500.01"), profile(10, "1000", true)))).isTrue();
         }
@@ -129,7 +126,6 @@ class ConditionsTest {
 
         @Test
         void allOfParaNoPrimeiroFalso() {
-            // Se avaliasse a segunda condição, lançaria exceção por falta de estado.
             AllOf regra = new AllOf(List.of(falsa, new Velocity(2, Duration.ofMinutes(1))));
             assertThat(regra.test(ctx)).isFalse();
         }

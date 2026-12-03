@@ -6,7 +6,6 @@ import java.util.UUID;
 
 import com.motorfraude.domain.model.Alert;
 
-/** Mensagem publicada em fraud-alerts. Segue docs/contracts/fraud-alert.schema.json. */
 public record AlertMessage(
         UUID alertId,
         UUID transactionId,

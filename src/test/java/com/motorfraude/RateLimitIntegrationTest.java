@@ -17,7 +17,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** Balde de teste com capacidade 2: a terceira chamada seguida do mesmo produtor recebe 429. */
 @SpringBootTest(properties = {
         "fraude.rate-limit.ingestion.capacity=2",
         "fraude.rate-limit.ingestion.refill-per-second=1"

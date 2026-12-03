@@ -13,13 +13,6 @@ import org.springframework.stereotype.Component;
 
 import com.motorfraude.infrastructure.config.FraudeProperties.Bucket;
 
-/**
- * Token bucket distribuído (script Lua atômico no Redis), usado na ingestão e na saída.
- *
- * <p>Se o Redis estiver fora, o limitador <b>libera</b> (fail-open): transação financeira não
- * pode ser descartada por falha de um componente auxiliar. O risco aceito é ficar sem
- * proteção contra vizinho barulhento durante a queda; o Kafka continua sendo o buffer.
- */
 @Component
 public class RedisRateLimiter {
 
@@ -37,7 +30,6 @@ public class RedisRateLimiter {
         this.clock = clock;
     }
 
-    /** Resultado da tentativa: se passou e, se não, quanto esperar. */
     public record Decision(boolean allowed, Duration retryAfter) {
     }
 

@@ -2,7 +2,6 @@ package com.motorfraude.domain.rule;
 
 import java.util.List;
 
-/** AND: todas as condições precisam ser verdadeiras. Para no primeiro falso (curto-circuito). */
 public record AllOf(List<Condition> conditions) implements Condition {
 
     public AllOf {

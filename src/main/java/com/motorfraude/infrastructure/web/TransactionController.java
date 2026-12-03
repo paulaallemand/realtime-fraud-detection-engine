@@ -22,11 +22,6 @@ import com.motorfraude.infrastructure.redis.RedisRateLimiter;
 import jakarta.validation.Valid;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * Entrada REST para sistemas que não publicam em Kafka.
- * Valida, aplica rate limit por produtor (X-Client-Id), publica no tópico transactions e responde
- * 202 Accepted: o veredito sai depois, no tópico fraud-alerts. Se o Kafka não responde, 503.
- */
 @RestController
 @RequestMapping("/api/v1/transactions")
 public class TransactionController {
@@ -54,7 +49,7 @@ public class TransactionController {
                     .build();
         }
 
-        event.toDomain(); // regras de domínio antes de aceitar: amanhã, não depois
+        event.toDomain();
 
         try {
             kafka.send(props.topics().transactions(), event.customerId(), json.writeValueAsString(event))

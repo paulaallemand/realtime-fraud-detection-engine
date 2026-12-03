@@ -1,16 +1,3 @@
-// Teste de carga da ingestão REST.
-//
-// Uso (com a aplicação rodando em localhost:8080):
-//   k6 run infra/k6/carga.js
-//   k6 run -e TPS=2000 -e DURACAO=2m infra/k6/carga.js
-//   docker run --rm -i --network host grafana/k6:1.8.3 run -e BASE_URL=http://localhost:8080 - < infra/k6/carga.js
-//
-// O que mede: vazão sustentada e latência p95/p99 da API (até o 202 Accepted).
-// A latência ponta a ponta até o alerta (SLO de 500 ms) é medida pela própria aplicação,
-// na métrica fraud_detection_latency (ver Grafana), porque o processamento é assíncrono.
-//
-// Honestidade sobre o número: um notebook mede a vazão de UMA instância. Os 25k TPS
-// do enunciado são demonstrados por extrapolação horizontal (instâncias x partições).
 
 import http from 'k6/http';
 import { check } from 'k6';
@@ -41,7 +28,6 @@ export const options = {
 const CANAIS = ['CARD_PRESENT', 'ECOMMERCE', 'MOBILE', 'PIX'];
 
 function valorAleatorio() {
-  // Maioria de valores baixos; 1% acima de R$ 10.000 para exercitar a regra de valor alto.
   const r = Math.random();
   const v = r < 0.01 ? 10000 + Math.random() * 20000 : 5 + Math.random() * 800;
   return v.toFixed(2);

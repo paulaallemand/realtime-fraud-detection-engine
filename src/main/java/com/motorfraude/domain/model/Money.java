@@ -5,13 +5,6 @@ import java.math.RoundingMode;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
-/**
- * Value object de dinheiro: valor + moeda, imutável e sem identidade.
- *
- * <p>Usa {@link BigDecimal} porque ponto flutuante binário (double) não representa 0,10
- * exatamente; em dinheiro, erro de centavo é bug contábil. A escala é normalizada em 4 casas
- * (o contrato aceita até 4) para que {@code equals} não dependa de "10" versus "10.00".
- */
 public record Money(BigDecimal amount, String currency) implements Comparable<Money> {
 
     private static final Pattern CURRENCY = Pattern.compile("^[A-Z]{3}$");
@@ -37,7 +30,6 @@ public record Money(BigDecimal amount, String currency) implements Comparable<Mo
         return compareTo(other) > 0;
     }
 
-    /** Compara só valores da mesma moeda: comparar real com dólar é erro de programação. */
     @Override
     public int compareTo(Money other) {
         if (!currency.equals(other.currency)) {

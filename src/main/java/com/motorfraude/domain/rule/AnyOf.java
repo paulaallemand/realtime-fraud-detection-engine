@@ -2,7 +2,6 @@ package com.motorfraude.domain.rule;
 
 import java.util.List;
 
-/** OR: basta uma condição verdadeira. Para no primeiro verdadeiro (curto-circuito). */
 public record AnyOf(List<Condition> conditions) implements Condition {
 
     public AnyOf {

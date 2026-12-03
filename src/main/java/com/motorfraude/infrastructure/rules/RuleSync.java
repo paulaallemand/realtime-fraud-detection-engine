@@ -17,15 +17,6 @@ import com.motorfraude.domain.rule.RuleRegistry;
 
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * Mantém o registro de regras desta instância atualizado.
- * <ol>
- *   <li>Na subida, carrega a versão mais nova de cada regra do Postgres.</li>
- *   <li>Depois, consome o tópico compactado {@code rules}. Cada instância usa seu próprio
- *       consumer group e lê o tópico do início, então todas chegam ao mesmo estado.</li>
- * </ol>
- * Regra inválida é logada e ignorada: a versão anterior continua valendo.
- */
 @Component
 public class RuleSync {
 
@@ -76,7 +67,6 @@ public class RuleSync {
         return json.readValue(text, Map.class);
     }
 
-    /** Formato da mensagem do tópico {@code rules} (e da linha de rule_version). */
     public record RuleDocument(String id, int version, String name, String mode, double weight,
                                Map<String, Object> condition) {
     }

@@ -1,6 +1,3 @@
--- Regras iniciais (versão 1). Depois disso, toda mudança passa pela API de regras,
--- que grava uma nova versão aqui e publica no tópico compactado `rules`.
--- O porquê de cada regra e de cada número está em docs/regras.md.
 
 INSERT INTO rule_version (rule_id, version, name, mode, weight, condition, created_by) VALUES
 ('valor-alto', 1, 'Valor acima de R$ 10.000', 'ACTIVE', 0.400,

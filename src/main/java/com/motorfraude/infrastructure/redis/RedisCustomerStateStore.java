@@ -15,14 +15,9 @@ import com.motorfraude.domain.model.Transaction;
 import com.motorfraude.domain.port.CustomerStateStore;
 import com.motorfraude.infrastructure.config.FraudeProperties;
 
-/**
- * Estado do cliente no Redis, numa ida e volta só (script Lua, ver customer-state.lua).
- * Janela de velocidade em sorted set; perfil em hash; dispositivos em set.
- */
 @Component
 public class RedisCustomerStateStore implements CustomerStateStore {
 
-    /** Perfil e dispositivos vivem 30 dias: é o que dá memória ao motor sobre o cliente. */
     private static final Duration PROFILE_TTL = Duration.ofDays(30);
 
     @SuppressWarnings("rawtypes")

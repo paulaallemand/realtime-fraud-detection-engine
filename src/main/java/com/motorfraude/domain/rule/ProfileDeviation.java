@@ -5,11 +5,6 @@ import java.util.Objects;
 
 import com.motorfraude.domain.model.CustomerState;
 
-/**
- * Desvio do perfil: dispara quando o valor é maior que {@code multiplier} vezes a média histórica
- * do cliente. Só vale com pelo menos {@code minHistory} transações no histórico: com duas ou três,
- * a média não representa o cliente e a regra viraria fonte de falso positivo.
- */
 public record ProfileDeviation(BigDecimal multiplier, int minHistory) implements Condition {
 
     public ProfileDeviation {

@@ -19,10 +19,6 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 
-/**
- * Fluxo ponta a ponta com Kafka, Redis e Postgres reais (Testcontainers).
- * Prova: evento suspeito vira alerta, reentrega não duplica, o outbox é enviado e a API responde 202.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -45,7 +41,7 @@ class FraudFlowIntegrationTest {
         String evento = evento(id, "cliente-it-" + id, "15000.00");
 
         kafka.send(TRANSACTIONS, "cliente-it", evento).get();
-        kafka.send(TRANSACTIONS, "cliente-it", evento).get(); // reentrega do mesmo evento
+        kafka.send(TRANSACTIONS, "cliente-it", evento).get();
 
         await(() -> count("SELECT count(*) FROM alert WHERE transaction_id = ?", id) == 1);
         await(() -> count("""
@@ -89,7 +85,6 @@ class FraudFlowIntegrationTest {
         return jdbc.sql(sql).param(id).query(Long.class).single();
     }
 
-    /** Espera a condição ficar verdadeira por até 20 s; o processamento é assíncrono. */
     private static void await(Supplier<Boolean> condition) throws InterruptedException {
         long limite = System.currentTimeMillis() + 20_000;
         while (!condition.get()) {

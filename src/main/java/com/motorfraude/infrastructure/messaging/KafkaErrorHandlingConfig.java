@@ -17,14 +17,6 @@ import com.motorfraude.infrastructure.config.FraudeProperties;
 
 import tools.jackson.core.JacksonException;
 
-/**
- * Tratamento de erro dos consumidores.
- * <ul>
- *   <li>Dado inválido (JSON quebrado, regra malformada): vai para a DLQ, não é retentado.</li>
- *   <li>Falha transitória (Postgres fora): retenta com backoff exponencial e jitter, sem limite.
- *       O offset não avança, então o evento espera no Kafka e nada se perde.</li>
- * </ul>
- */
 @Configuration
 public class KafkaErrorHandlingConfig {
 
@@ -41,8 +33,6 @@ public class KafkaErrorHandlingConfig {
             log.error("mensagem enviada para DLQ: topico={} offset={} motivo={}",
                     record.topic(), record.offset(), ex.getMessage());
             if (record.topic().equals(props.topics().transactions())) {
-                // Espera a confirmação da DLQ antes de liberar o offset: se o envio falhar,
-                // a exceção sobe e o evento é reprocessado, em vez de sumir.
                 try {
                     kafka.send(props.topics().transactionsDlq(), String.valueOf(record.key()),
                             String.valueOf(record.value())).get(10, TimeUnit.SECONDS);

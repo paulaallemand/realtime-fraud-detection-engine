@@ -1,10 +1,7 @@
 {
-  // Recarrega o projeto automaticamente quando o pom.xml muda
   "java.configuration.updateBuildConfiguration": "automatic",
-  // JDK 21 usado pelo servidor de linguagem Java (ajuste o caminho se o seu JDK estiver em outro lugar)
   "java.jdt.ls.java.home": "/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home",
 
-  // Formata ao salvar: Prettier para JSON, YAML e Markdown; extensão Java para .java
   "editor.formatOnSave": true,
   "[json]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
   "[jsonc]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },

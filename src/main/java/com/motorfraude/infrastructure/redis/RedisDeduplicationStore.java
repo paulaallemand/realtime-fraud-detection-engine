@@ -8,7 +8,6 @@ import org.springframework.stereotype.Component;
 import com.motorfraude.domain.port.DeduplicationStore;
 import com.motorfraude.infrastructure.config.FraudeProperties;
 
-/** Deduplicação no Redis com TTL (SET com expiração). Segunda camada de idempotência. */
 @Component
 public class RedisDeduplicationStore implements DeduplicationStore {
 

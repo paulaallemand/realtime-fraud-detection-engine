@@ -26,8 +26,8 @@ class RuleRegistryTest {
     void versaoAntigaOuRepetidaEIgnorada() {
         RuleRegistry registry = new RuleRegistry();
         registry.apply(v(2, RuleMode.ACTIVE));
-        assertThat(registry.apply(v(1, RuleMode.DISABLED))).isFalse(); // chegou fora de ordem
-        assertThat(registry.apply(v(2, RuleMode.DISABLED))).isFalse(); // mesma versão
+        assertThat(registry.apply(v(1, RuleMode.DISABLED))).isFalse();
+        assertThat(registry.apply(v(2, RuleMode.DISABLED))).isFalse();
         assertThat(registry.all()).containsExactly(v(2, RuleMode.ACTIVE));
     }
 }

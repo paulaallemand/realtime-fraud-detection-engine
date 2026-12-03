@@ -15,7 +15,7 @@ class AlertTest {
     void mesmoEventoEMesmasRegrasGeramMesmoId() {
         UUID a = Alert.deterministicId(tx, List.of(new RuleHit("valor-alto", 1, 0.4), new RuleHit("velocidade-2min", 1, 0.5)));
         UUID b = Alert.deterministicId(tx, List.of(new RuleHit("velocidade-2min", 1, 0.5), new RuleHit("valor-alto", 1, 0.4)));
-        assertThat(a).isEqualTo(b); // a ordem das regras não importa
+        assertThat(a).isEqualTo(b);
     }
 
     @Test
@@ -34,7 +34,6 @@ class AlertTest {
 
     @Test
     void uuidV5ConfereComVetorConhecido() {
-        // Vetor de teste do RFC 9562 (apêndice A.4): namespace DNS + "www.example.com"
         UUID dns = UUID.fromString("6ba7b810-9dad-11d1-80b4-00c04fd430c8");
         assertThat(Alert.uuidV5(dns, "www.example.com"))
                 .isEqualTo(UUID.fromString("2ed6657d-e927-568b-95e1-2665a8aea6a2"));

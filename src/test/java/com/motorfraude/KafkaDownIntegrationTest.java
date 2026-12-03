@@ -20,10 +20,6 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-/**
- * Kafka fora do ar: o producer falha ao enviar. A API deve responder 503 com Retry-After,
- * em vez de aceitar um evento que não foi gravado no log.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)

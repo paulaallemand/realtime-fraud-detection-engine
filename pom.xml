@@ -6,7 +6,7 @@
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
 		<version>4.0.10</version>
-		<relativePath/> <!-- busca o parent no repositório -->
+		<relativePath/>
 	</parent>
 	<groupId>com.motorfraude</groupId>
 	<artifactId>motor-deteccao-fraude</artifactId>
@@ -16,12 +16,10 @@
 
 	<properties>
 		<java.version>21</java.version>
-		<!-- Resilience4j não é gerenciado pelo BOM do Spring Boot -->
 		<resilience4j.version>2.4.0</resilience4j.version>
 	</properties>
 
 	<dependencies>
-		<!-- Web e validação -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc</artifactId>
@@ -31,13 +29,11 @@
 			<artifactId>spring-boot-starter-validation</artifactId>
 		</dependency>
 
-		<!-- Mensageria -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-kafka</artifactId>
 		</dependency>
 
-		<!-- Persistência -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-data-jpa</artifactId>
@@ -60,16 +56,10 @@
 			<scope>runtime</scope>
 		</dependency>
 
-		<!-- Observabilidade: métricas, tracing e exportação OTLP -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
-		<!--
-			No Spring Boot 4 a autoconfiguração de tracing fica num módulo próprio.
-			Este starter traz micrometer-tracing-bridge-otel, opentelemetry-exporter-otlp
-			e o módulo de autoconfiguração; só as duas bibliotecas soltas não ativariam o tracing.
-		-->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-opentelemetry</artifactId>
@@ -78,25 +68,21 @@
 			<groupId>io.micrometer</groupId>
 			<artifactId>micrometer-registry-otlp</artifactId>
 		</dependency>
-		<!-- Expõe /actuator/prometheus -->
 		<dependency>
 			<groupId>io.micrometer</groupId>
 			<artifactId>micrometer-registry-prometheus</artifactId>
 		</dependency>
 
-		<!-- Resiliência: circuit breaker, retry, bulkhead -->
 		<dependency>
 			<groupId>io.github.resilience4j</groupId>
 			<artifactId>resilience4j-spring-boot4</artifactId>
 			<version>${resilience4j.version}</version>
 		</dependency>
-		<!-- Necessário para as anotações do Resilience4j (@CircuitBreaker, @Retry) -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-aspectj</artifactId>
 		</dependency>
 
-		<!-- Testes (no Boot 4 cada starter tem seu par de teste) -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>

@@ -13,34 +13,12 @@ import java.util.Set;
 import com.motorfraude.domain.model.Channel;
 import com.motorfraude.domain.model.Money;
 
-/**
- * Converte a DSL de regras (JSON já lido como Map) na árvore de {@link Condition}.
- *
- * <p>Roda uma vez, quando a regra é carregada, e não a cada evento: no caminho quente o motor
- * só percorre objetos já prontos. O domínio recebe Map e não depende de biblioteca de JSON.
- *
- * <p>Formato, um objeto por nó com o campo {@code type}:
- * <pre>
- * {"type":"AMOUNT_ABOVE","amount":"10000.00","currency":"BRL"}
- * {"type":"VELOCITY","minCount":5,"window":"PT2M"}
- * {"type":"PROFILE_DEVIATION","multiplier":"5","minHistory":5}
- * {"type":"BLOCKLIST","field":"MERCHANT","values":["m-1","m-2"]}
- * {"type":"CHANNEL_IN","channels":["ECOMMERCE"]}
- * {"type":"KNOWN_DEVICE"}
- * {"type":"ALL_OF","rules":[...]}  {"type":"ANY_OF","rules":[...]}  {"type":"NOT","rule":{...}}
- * </pre>
- *
- * <p>Proteções contra regra mal escrita derrubar o motor: profundidade máxima da árvore,
- * janela de velocidade limitada ao que o Redis guarda, e nenhum código arbitrário (só tipos
- * conhecidos; nada de script avaliado em tempo real).
- */
 public class RuleParser {
 
     static final int MAX_DEPTH = 8;
 
     private final Duration maxWindow;
 
-    /** @param maxWindow maior janela de velocidade aceita (o Redis só guarda isso por cliente). */
     public RuleParser(Duration maxWindow) {
         this.maxWindow = maxWindow;
     }
@@ -119,7 +97,6 @@ public class RuleParser {
         return v.toString();
     }
 
-    /** Aceita número ou string; string evita perda de precisão no JSON. */
     private static BigDecimal decimal(Map<String, ?> node, String field) {
         try {
             return new BigDecimal(text(node, field));

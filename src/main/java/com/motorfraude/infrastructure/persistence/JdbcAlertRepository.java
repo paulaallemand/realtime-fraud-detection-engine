@@ -13,12 +13,6 @@ import com.motorfraude.infrastructure.messaging.AlertMessage;
 
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * Alerta e outbox gravados na mesma transação do Postgres (Transactional Outbox).
- *
- * <p>{@code ON CONFLICT DO NOTHING} cobre a restrição UNIQUE em transaction_id (e no alert_id):
- * se o alerta já existe, nada é inserido e o outbox não ganha uma segunda mensagem.
- */
 @Repository
 public class JdbcAlertRepository implements AlertRepository {
 

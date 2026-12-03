@@ -2,10 +2,6 @@ package com.motorfraude.domain.rule;
 
 import java.util.Objects;
 
-/**
- * Uma regra como dado: identidade, versão, modo, peso e a árvore de condições.
- * O peso é a contribuição da regra para o score (0 a 1).
- */
 public record RuleDefinition(String id, int version, String name, RuleMode mode, double weight, Condition condition) {
 
     public RuleDefinition {

@@ -5,13 +5,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Transação financeira recebida pelo motor.
- *
- * <p>O {@code transactionId} nasce na origem e é a chave de idempotência: se o motor gerasse o
- * ID, um reenvio do produtor viraria uma transação nova e um alerta duplicado.
- * O {@code customerId} é a chave de partição no Kafka, o que garante ordem por cliente.
- */
 public record Transaction(
         UUID transactionId,
         String customerId,

@@ -4,7 +4,6 @@ import java.util.Set;
 
 import com.motorfraude.domain.model.Channel;
 
-/** Canal da transação está entre os informados. Útil como peça de regra composta. */
 public record ChannelIn(Set<Channel> channels) implements Condition {
 
     public ChannelIn {

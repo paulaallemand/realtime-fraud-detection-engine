@@ -26,14 +26,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
-/**
- * Três provas com o motor de pé, no mesmo contexto dos outros testes de integração:
- * <ul>
- *   <li>velocidade: 5 transações do mesmo cliente em 2 minutos disparam a regra com estado do Redis;</li>
- *   <li>DLQ: um evento inválido vai para transactions-dlq e a partição continua andando;</li>
- *   <li>recarga de regras: uma versão nova publicada no tópico rules vale sem reiniciar.</li>
- * </ul>
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -82,8 +74,6 @@ class RulesAndDlqIntegrationTest {
                 """;
         kafka.send("rules", "valor-alto", regraV2).get();
 
-        // A instância aplica a versão nova em segundos. Transações de R$ 150 só disparam
-        // "valor-alto" na versão 2 (o limite da v1 é R$ 10.000); repete até a versão aparecer.
         await(() -> {
             UUID tentativa = UUID.randomUUID();
             try {
@@ -100,7 +90,6 @@ class RulesAndDlqIntegrationTest {
         });
     }
 
-    /** Cria o tópico de DLQ (em produção o script de tópicos faz isso). */
     private void criaTopicoDlq() throws Exception {
         try (AdminClient admin = AdminClient.create(consumerProps())) {
             try {
@@ -140,7 +129,6 @@ class RulesAndDlqIntegrationTest {
 
     private Properties consumerProps() {
         Properties p = new Properties();
-        // Usa o endereço real do broker de teste (o Testcontainers muda a porta), não o do application.yml.
         p.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
                 kafka.getProducerFactory().getConfigurationProperties().get(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG));
         p.put(ConsumerConfig.GROUP_ID_CONFIG, "teste-dlq-" + UUID.randomUUID());

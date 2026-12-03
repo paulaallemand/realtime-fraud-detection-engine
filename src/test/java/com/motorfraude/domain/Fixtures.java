@@ -10,7 +10,6 @@ import com.motorfraude.domain.model.CustomerState;
 import com.motorfraude.domain.model.Money;
 import com.motorfraude.domain.model.Transaction;
 
-/** Construtores de dados de teste, para os testes lerem como especificação. */
 public final class Fixtures {
 
     public static final Instant NOW = Instant.parse("2026-12-03T12:00:00Z");
@@ -32,7 +31,6 @@ public final class Fixtures {
                 t.channel(), t.deviceId(), t.location(), t.timestamp());
     }
 
-    /** Estado com N transações recentes, espaçadas de {@code secondsApart} até NOW. */
     public static CustomerState stateWithRecent(int count, long secondsApart) {
         List<Instant> ts = java.util.stream.IntStream.range(0, count)
                 .mapToObj(i -> NOW.minusSeconds(i * secondsApart))

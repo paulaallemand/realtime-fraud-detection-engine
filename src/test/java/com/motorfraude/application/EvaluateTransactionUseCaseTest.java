@@ -37,13 +37,8 @@ import com.motorfraude.domain.rule.RuleMode;
 import com.motorfraude.domain.rule.RuleRegistry;
 import com.motorfraude.domain.rule.Velocity;
 
-/**
- * Testa o caso de uso com implementações em memória das portas. Sem Kafka, Redis ou Postgres:
- * é a Arquitetura Limpa pagando o investimento.
- */
 class EvaluateTransactionUseCaseTest {
 
-    /** Redis em memória, com chave liga/desliga para simular queda. */
     static class FakeRedis implements DeduplicationStore, CustomerStateStore {
         final Set<UUID> processed = new HashSet<>();
         final Map<String, Map<UUID, Transaction>> windows = new LinkedHashMap<>();
@@ -65,12 +60,12 @@ class EvaluateTransactionUseCaseTest {
         public CustomerState recordAndLoad(Transaction tx) {
             check();
             Map<UUID, Transaction> w = windows.computeIfAbsent(tx.customerId(), k -> new LinkedHashMap<>());
-            w.put(tx.transactionId(), tx); // mesmo ID não conta duas vezes
+            w.put(tx.transactionId(), tx);
             return new CustomerState(w.values().stream().map(Transaction::timestamp).toList(), 0, BigDecimal.ZERO, false);
         }
 
         void forgetDedup() {
-            processed.clear(); // simula TTL expirado
+            processed.clear();
         }
 
         private void check() {
@@ -78,7 +73,6 @@ class EvaluateTransactionUseCaseTest {
         }
     }
 
-    /** Postgres em memória com o mesmo contrato do UNIQUE(transaction_id). */
     static class FakeAlerts implements AlertRepository {
         final Map<UUID, Alert> byTransaction = new LinkedHashMap<>();
         boolean down;
@@ -165,31 +159,25 @@ class EvaluateTransactionUseCaseTest {
         alerts.down = true;
         Transaction t = tx("c", "15000", 0);
         assertThatThrownBy(() -> useCase.handle(t)).isInstanceOf(IllegalStateException.class);
-        // não marcou como processada: a reentrega será avaliada de novo
         assertThat(redis.processed).doesNotContain(t.transactionId());
 
         alerts.down = false;
         assertThat(useCase.handle(t).status()).isEqualTo(Status.ALERT_CREATED);
     }
 
-    /**
-     * Teste de propriedade: para qualquer sequência de eventos com repetições (e com a dedup do
-     * Redis perdida no meio do caminho), o número de alertas é igual ao de transações únicas
-     * suspeitas. Gera um cenário aleatório a cada repetição.
-     */
     @RepeatedTest(30)
     void reprocessamentoNuncaDuplicaAlerta() {
         Random random = new Random();
         List<Transaction> unicas = new ArrayList<>();
         for (int i = 0; i < 1 + random.nextInt(20); i++) {
             String valor = random.nextBoolean() ? "20000" : "10";
-            unicas.add(tx("c-" + i, valor, 0)); // um cliente por transação: só a regra de valor importa
+            unicas.add(tx("c-" + i, valor, 0));
         }
         long suspeitas = unicas.stream().filter(t -> t.amount().amount().compareTo(new BigDecimal("10000")) > 0).count();
 
         List<Transaction> entregas = new ArrayList<>();
         for (Transaction t : unicas) {
-            for (int k = 0; k < 1 + random.nextInt(4); k++) entregas.add(t); // reentregas
+            for (int k = 0; k < 1 + random.nextInt(4); k++) entregas.add(t);
         }
         java.util.Collections.shuffle(entregas, random);
 

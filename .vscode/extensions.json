@@ -1,5 +1,4 @@
 {
-  // Extensões recomendadas: o VS Code oferece instalá-las ao abrir a pasta
   "recommendations": [
     "vscjava.vscode-java-pack",
     "vmware.vscode-boot-dev-pack",

@@ -3,13 +3,6 @@ package com.motorfraude.domain.rule;
 import java.time.Duration;
 import java.util.Objects;
 
-/**
- * Velocidade: dispara quando o cliente tem {@code minCount} ou mais transações dentro da janela
- * que termina no momento da transação atual (incluindo ela).
- *
- * <p>A janela é deslizante e usa o timestamp do evento, não o relógio do servidor: assim um
- * reprocessamento horas depois dá o mesmo resultado.
- */
 public record Velocity(int minCount, Duration window) implements Condition {
 
     public Velocity {

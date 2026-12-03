@@ -2,7 +2,6 @@
   "version": "0.2.0",
   "configurations": [
     {
-      // Sobe a aplicação com o perfil dev (precisa do docker compose rodando)
       "type": "java",
       "name": "Spring Boot (dev)",
       "request": "launch",

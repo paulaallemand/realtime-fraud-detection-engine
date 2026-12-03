@@ -8,11 +8,6 @@ import com.motorfraude.domain.model.Transaction;
 
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * Consome o tópico transactions. Confirmação manual (ack-mode record): o offset só avança depois
- * que {@link EvaluateTransactionUseCase#handle} retorna. JSON ou dado inválido vai para a DLQ
- * pelo {@code KafkaErrorHandlingConfig}; falha transitória de Postgres fica retentando.
- */
 @Component
 public class TransactionListener {
 

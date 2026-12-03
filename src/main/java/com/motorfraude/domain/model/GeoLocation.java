@@ -1,6 +1,5 @@
 package com.motorfraude.domain.model;
 
-/** Coordenadas da transação, quando o canal informa. */
 public record GeoLocation(double lat, double lon) {
 
     public GeoLocation {

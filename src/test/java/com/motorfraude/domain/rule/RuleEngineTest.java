@@ -56,7 +56,6 @@ class RuleEngineTest {
 
     @Test
     void somaSemErroDePontoFlutuante() {
-        // 0.1 + 0.2 em double dá 0.30000000000000004; o motor arredonda para 3 casas
         EvaluationResult r = engine.evaluate(List.of(
                         rule("a", 0.1, RuleMode.ACTIVE, SEMPRE), rule("b", 0.2, RuleMode.ACTIVE, SEMPRE)),
                 EvaluationContext.withoutState(tx("1")));

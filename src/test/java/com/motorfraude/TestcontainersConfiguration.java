@@ -8,10 +8,6 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.utility.DockerImageName;
 
-/**
- * Containers usados nos testes de integração. As imagens têm versão fixa,
- * as mesmas do docker-compose.yml, para que teste e ambiente local se comportem igual.
- */
 @TestConfiguration(proxyBeanMethods = false)
 class TestcontainersConfiguration {
 
