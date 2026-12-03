@@ -8,9 +8,9 @@
 ![Redis 7.4](https://img.shields.io/badge/Redis-7.4-34508F?style=flat-square&labelColor=1F2937)
 ![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-34508F?style=flat-square&labelColor=1F2937)
 ![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1-34508F?style=flat-square&labelColor=1F2937)
-![109 testes](https://img.shields.io/badge/testes-109-34508F?style=flat-square&labelColor=1F2937)
+![119 testes](https://img.shields.io/badge/testes-119-34508F?style=flat-square&labelColor=1F2937)
 
-**[Começando](#começando)** &nbsp;·&nbsp; **[API](#api-e-swagger)** &nbsp;·&nbsp; **[Arquitetura](#arquitetura)** &nbsp;·&nbsp; **[Regras](#regras-de-detecção)** &nbsp;·&nbsp; **[Resultados](#resultados-medidos)** &nbsp;·&nbsp; **[Limitações](#limitações)**
+**[Começando](#começando)** &nbsp;·&nbsp; **[API](#api-e-swagger)** &nbsp;·&nbsp; **[Arquitetura](#arquitetura)** &nbsp;·&nbsp; **[Regras](#regras-de-detecção)** &nbsp;·&nbsp; **[Resultados](#resultados-medidos)** &nbsp;·&nbsp; **[Segurança](#segurança-e-lgpd)** &nbsp;·&nbsp; **[Limitações](#limitações)**
 
 </div>
 
@@ -40,6 +40,7 @@ OpenTelemetry. [Repositório no GitHub](https://github.com/paulaallemand/realtim
 - [Demo leve em um notebook de 8 GB](#demo-leve-em-um-notebook-de-8-gb)
 - [Resultados medidos](#resultados-medidos)
 - [Vazão: o medido e a conta](#vazão-o-medido-e-a-conta)
+- [Segurança e LGPD](#segurança-e-lgpd)
 - [Estrutura do repositório](#estrutura-do-repositório)
 - [Limitações](#limitações)
 - [Referências](#referências)
@@ -497,6 +498,74 @@ hipótese, não uma medição.
 
 <br>
 
+## Segurança e LGPD
+
+Motor de fraude mexe com dado de gente. Aqui vai o que já está de pé, o que ficou só no papel e,
+sem rodeio, o que falta.
+
+### Subindo com HTTPS
+
+```bash
+./infra/tls/gerar-certificado.sh
+docker compose -f docker-compose.yml -f docker-compose.tls.yml --profile demo up -d --build
+curl --cacert infra/tls/certs/server.crt https://localhost:8443/actuator/health/readiness
+```
+
+O certificado é autoassinado, vale 30 dias, é gerado na sua máquina e não vai para o Git. Nesse
+modo a porta 8080 sai de cena, só TLS 1.2 e 1.3 entram e o `/actuator` fica fechado, tirando o
+health de prontidão.
+
+### O que já funciona
+
+| Cuidado | Como está |
+|:---|:---|
+| Quem chama a API | API key por cliente, comparada em tempo constante |
+| Excesso de chamadas | Limite por cliente no Redis; se o Redis cair, a API libera, para não parar o negócio |
+| CPF ou cartão como identificador | `customerId` e `deviceId` com cara de CPF ou cartão são recusados: 400 na API e DLQ no consumo |
+| Logs e DLQ | CPF, cartão e e-mail saem mascarados |
+| Só o necessário | O alerta leva identificadores, regras, nota e severidade; a localização não vai para o banco |
+| Segredos | Chaves e senha do banco vêm de variáveis de ambiente, com modelo em `.env.example`; o perfil `prod` não tem chave padrão |
+| Portas da infraestrutura | Kafka, Redis, PostgreSQL e Grafana só atendem em `127.0.0.1` |
+
+### Quanto tempo cada dado fica
+
+| Onde | Prazo |
+|:---|:---|
+| Redis: deduplicação, janela de velocidade e perfil | 2 horas, 1 hora e 30 dias |
+| Kafka: `transactions` | 24 horas |
+| Kafka: `fraud-alerts` e DLQs | 7 dias |
+| PostgreSQL: envios do outbox já entregues | 7 dias |
+| PostgreSQL: alertas | 5 anos, ajustável em `fraude.retention` |
+
+Uma limpeza roda de hora em hora no banco e nunca apaga alerta com envio pendente. Os 5 anos são
+uma escolha de partida, e quem bate o martelo é o jurídico. Os prazos do Kafka valem para tópicos
+criados do zero.
+
+### LGPD em poucas linhas
+
+| Ponto | Leitura deste projeto |
+|:---|:---|
+| Titular | O cliente que fez a transação |
+| Controlador | O banco, que decide para que os dados servem |
+| Operador | Quem processa em nome dele, como o provedor de nuvem |
+| Encarregado | O canal do banco com o titular e com a ANPD |
+| Base legal | Cumprimento de obrigação legal ou regulatória (art. 7º, II) e legítimo interesse na prevenção à fraude (art. 7º, IX), com teste de balanceamento |
+| Dado sensível | O motor não usa. Se entrar biometria, o caminho é o art. 11, II, "g" |
+| Decisão automatizada | O motor só alerta, quem decide é uma pessoa. Se um dia ele bloquear sozinho, o art. 20 dá ao titular o direito de pedir revisão |
+
+Isso é uma leitura de engenharia, não um parecer jurídico.
+
+### Limitações assumidas
+
+- Kafka, Redis e PostgreSQL conversam sem TLS dentro da rede do Docker, e o Redis não tem senha. Em produção: TLS ou mTLS e autenticação em todos.
+- Nada é criptografado em repouso. O caminho é disco cifrado com chave em um KMS; `customerId` segue legível, e um HMAC com chave fora do banco seria o próximo passo.
+- A máscara reconhece padrões: pega CPF, cartão e e-mail, não pega nome nem endereço.
+- Um CPF enviado por engano na API é recusado antes do Kafka; quem publica direto no tópico deixa o dado lá por até 24 horas.
+- API key estática, sem rotação. Em produção: OAuth2 ou mTLS e um cofre de segredos.
+- Não há tela ou API para o titular pedir acesso, correção ou exclusão, nem trilha de quem consultou o quê, nem relatório de impacto.
+
+<br>
+
 ## Estrutura do repositório
 
 ```text
@@ -504,10 +573,12 @@ domain/                módulo do domínio (Java puro, sem Spring)
 app/                   módulo da aplicação (adaptadores, configuração, Flyway)
 infra/kafka/           script de criação dos tópicos
 infra/grafana/         painel do motor, carregado junto com o Grafana
-infra/nginx/           configuração do balanceador
+infra/nginx/           configuração do balanceador, com e sem TLS
+infra/tls/             script do certificado autoassinado
 infra/k6/              script de carga
 docs/                  imagens deste README e JSON Schemas dos eventos
 docker-compose.yml     infraestrutura local e réplicas
+docker-compose.tls.yml balanceador com HTTPS
 .github/CODEOWNERS     revisão do domínio
 ```
 
@@ -516,7 +587,7 @@ docker-compose.yml     infraestrutura local e réplicas
 ## Limitações
 
 - Kafka, Redis, PostgreSQL e nginx rodam em instância única; só a aplicação tem réplicas.
-- Sem TLS, sem criptografia em repouso e sem tratamento de LGPD implementado.
+- TLS só na borda e sem criptografia em repouso; ver [segurança e LGPD](#segurança-e-lgpd).
 - A autenticação é por API key estática, sem rotação.
 - Push e e-mail são simulados.
 - Não há API para administrar regras, e uma versão publicada no tópico não é gravada no banco.
