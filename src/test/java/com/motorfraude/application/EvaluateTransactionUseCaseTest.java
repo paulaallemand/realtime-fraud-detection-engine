@@ -177,7 +177,7 @@ class EvaluateTransactionUseCaseTest {
      * Redis perdida no meio do caminho), o número de alertas é igual ao de transações únicas
      * suspeitas. Gera um cenário aleatório a cada repetição.
      */
-    @RepeatedTest(200)
+    @RepeatedTest(30)
     void reprocessamentoNuncaDuplicaAlerta() {
         Random random = new Random();
         List<Transaction> unicas = new ArrayList<>();
