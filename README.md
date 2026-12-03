@@ -39,6 +39,7 @@ OpenTelemetry. [Repositório no GitHub](https://github.com/paulaallemand/realtim
 - [O que a carga nos ensinou](#o-que-a-carga-nos-ensinou)
 - [Demo leve em um notebook de 8 GB](#demo-leve-em-um-notebook-de-8-gb)
 - [Resultados medidos](#resultados-medidos)
+- [Vazão: o medido e a conta](#vazão-o-medido-e-a-conta)
 - [Estrutura do repositório](#estrutura-do-repositório)
 - [Limitações](#limitações)
 - [Referências](#referências)
@@ -424,6 +425,78 @@ pior do que com ele.
 
 <br>
 
+## Vazão: o medido e a conta
+
+O enunciado pede 8 mil TPS de média e 25 mil de pico. Isso **não cabe neste notebook e não foi
+medido**. O que dá para fazer com honestidade é medir o teto daqui e mostrar a conta a partir dele.
+
+### O que foi medido
+
+Rampa com k6 em taxa constante, 60 segundos por degrau, modo leve sem Grafana, Mac na tomada e já
+usando bastante disco como memória. Kafka, Redis, PostgreSQL e o próprio k6 disputam os mesmos 8
+processadores.
+
+**Uma réplica, 10 mil clientes.** Com poucos clientes para tanta transação, a regra de velocidade
+dispara muito: os alertas passam de 3% para metade do tráfego.
+
+| Alvo | Aceito pela API | Erros HTTP | Alerta p95 | Alerta p99 | Viraram alerta |
+|:---|:---|:---|:---|:---|:---|
+| 150 TPS | 150 | 0% | 309 ms | 519 ms | 3% |
+| 300 TPS | 293 | 1,5% | 451 ms | 2,5 s | 6% |
+| 450 TPS | 444 | 0% | 3,3 s | 4,6 s | 19% |
+| 600 TPS | 584 | 0,4% | 13 s | 15 s | 32% |
+| 800 TPS | 560 | 2,6%, e 12.765 nem saíram do k6 | 77 s | 86 s | 51% |
+
+**Uma réplica, 1 milhão de clientes**, com cerca de 1% virando alerta, mais perto da vida real:
+
+| Alvo | Aceito pela API | Erros HTTP | Alerta p95 | Alerta p99 |
+|:---|:---|:---|:---|:---|
+| 300 TPS | 299 | 0% | 513 ms | 682 ms |
+| 450 TPS | 445 | 0% | 7,5 s | 8,8 s |
+| 600 TPS | 593 | 0,4% | 154 ms | 635 ms |
+
+A rodada de 450 saiu pior que a de 600: é uma rodada por degrau numa máquina no limite, então leia
+como ordem de grandeza.
+
+**Duas réplicas, 10 mil clientes**, não melhoraram nada aqui:
+
+| Alvo | Aceito pela API | Erros HTTP | Alerta p95 |
+|:---|:---|:---|:---|
+| 150 TPS | 148 | 0% | 1,4 s |
+| 300 TPS | 265 | 0% | 12 s |
+| 450 TPS | 439 | 0% | 3,6 s |
+| 600 TPS | 583 | 0% | 20 s |
+| 800 TPS | 372 | 64% | 52 s |
+
+### Onde aperta primeiro
+
+| Gargalo | O sinal que vimos |
+|:---|:---|
+| Outbox, quando há muito alerta | Fila do Kafka zerada e alertas ainda pendentes no banco; a 800 TPS, 5.535 ao fim da rodada |
+| Máquina | Segunda réplica piora o resultado e o macOS usa mais de 12 GB de disco como memória |
+| PostgreSQL e Redis, no limite | Picos de CPU no banco acima de um processador e avisos de Redis sem resposta a 800 TPS |
+| Partições | Não chegaram a limitar: são 12, para no máximo 12 consumidores |
+
+### A conta para 8 mil e 25 mil TPS
+
+**Tudo nesta tabela é extrapolação**, partindo de 500 TPS por instância (um pouco abaixo do que uma
+réplica aceitou aqui com cerca de 1% de alertas) e 30% de folga.
+
+| Peça | 8 mil TPS | 25 mil TPS |
+|:---|:---|:---|
+| Instâncias da aplicação, cerca de 2 vCPU e 1 GB cada | 21 | 65 |
+| Partições de `transactions`, a 100 TPS por consumidor | pelo menos 130 | pelo menos 330 |
+| Kafka | 3 brokers ou mais, replicação 3 | 6 brokers ou mais |
+| Redis, cerca de 4 comandos por transação | 32 mil por segundo, em cluster | 100 mil por segundo, em cluster |
+| Memória do Redis só para deduplicar por 2 horas, a 150 bytes por chave | cerca de 9 GB | cerca de 27 GB, se o pico durasse 2 horas |
+| PostgreSQL, com 1% de alertas | 80 alertas por segundo | 250 alertas por segundo, com o outbox revisto |
+
+Antes de acreditar nesses números eu rodaria o teste em máquinas separadas: gerador de carga
+fora, Kafka com várias partições e uma instância sozinha até saturar. A escala linear é uma
+hipótese, não uma medição.
+
+<br>
+
 ## Estrutura do repositório
 
 ```text
@@ -450,8 +523,7 @@ docker-compose.yml     infraestrutura local e réplicas
 - Logs não são enviados ao Grafana; só métricas e traces.
 - Pesos e limiares foram avaliados só com dados sintéticos.
 - As regras somam pesos sem modelar correlação, e não há conversão de moeda.
-- A carga medida é baixa em relação ao enunciado. A 300 TPS com duas réplicas em containers,
-  uma rodada saturou este notebook.
+- Os 8 mil e 25 mil TPS do enunciado não foram medidos; ver [a conta](#vazão-o-medido-e-a-conta).
 
 <br>
 
