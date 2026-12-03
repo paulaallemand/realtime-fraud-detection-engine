@@ -35,7 +35,6 @@ OpenTelemetry. [Repositório no GitHub](https://github.com/paulaallemand/realtim
 - [Arquitetura](#arquitetura)
 - [Duas réplicas e balanceamento](#duas-réplicas-e-balanceamento)
 - [Regras de detecção](#regras-de-detecção)
-- [Decisões e trade-offs](#decisões-e-trade-offs)
 - [Testes e carga](#testes-e-carga)
 - [Resultados medidos](#resultados-medidos)
 - [Estrutura do repositório](#estrutura-do-repositório)
@@ -281,44 +280,40 @@ alerta LOW não chega ao cliente.
 
 <br>
 
-## Decisões e trade-offs
-
-| Decisão | Alternativa descartada | O que se paga |
-|:---|:---|:---|
-| Kafka como backbone, particionado por `customerId` | SQS e RabbitMQ, sem replay nativo ou com ordenação mais fraca | Operação mais complexa e partições planejadas com antecedência |
-| Redis para janela, perfil e deduplicação | Consultar o PostgreSQL a cada transação | Num failover, a contagem de velocidade pode ficar incompleta |
-| PostgreSQL para alertas, regras e outbox | NoSQL, sem a transação que o outbox precisa | Não serviria para guardar todas as transações em volume total |
-| Outbox transacional | Publicar no Kafka direto do consumidor | Um despachante a mais e entrega ao menos uma vez |
-| API key por produtor | Aceitar o cabeçalho sem validar | Em produção, o caminho é mTLS ou OAuth2 |
-
-<br>
-
 ## Testes e carga
+
+Antes de confiar no motor, a gente testa: um comando roda tudo, e a tabela abaixo conta o que
+cada camada confere. Se algo quebrar, ela já ajuda a saber por onde começar a procurar.
 
 ```bash
 ./mvnw test
 ```
 
-| Camada | O que cobre | Precisa de Docker |
+| Camada | O que a gente confere | Precisa de Docker |
 |:---|:---|:---:|
-| Domínio | Condições, score, severidade, ID do alerta e o caso de uso | não |
-| Integração | Fluxo ponta a ponta, API, autenticação, rate limit, Kafka fora, retentativas, DLQ, outbox concorrente, recarga de regra e canais | sim |
-| Calibração | Pesos das regras sobre tráfego sintético | não |
+| Domínio | Cada regra dispara quando deve, e só quando deve; a nota de risco fecha; o mesmo evento não vira dois alertas | não |
+| Integração | O caminho inteiro com Kafka, Redis e Postgres de verdade, inclusive quando alguma coisa cai no meio | sim |
+| Calibração | Se os pesos das regras continuam fazendo sentido em um tráfego inventado por nós | não |
 
-Para ver o relatório da calibração:
+Os testes de integração são os mais demorados, mas valem o café: foi um deles que mostrou, na
+prática, o mesmo alerta saindo repetido quando duas instâncias disputavam a fila.
+
+Quer ver o relatório da calibração?
 
 ```bash
 ./mvnw -pl app -am test -Dtest=CalibrationTest -Dsurefire.failIfNoSpecifiedTests=false
 ```
 
-Carga com k6 em container (variáveis `BASE_URL`, `TPS`, `DURACAO`, `CLIENTES` e `API_KEY`):
+Para o teste de carga, o k6 roda em um container, então não precisa instalar nada. Dá para
+ajustar `BASE_URL`, `TPS`, `DURACAO`, `CLIENTES` e `API_KEY`:
 
 ```bash
 docker run --rm -i --add-host=host.docker.internal:host-gateway -e BASE_URL=http://host.docker.internal:8080 -e TPS=150 grafana/k6:1.8.3 run - < infra/k6/carga.js
 ```
 
-A latência até o alerta não aparece no k6, porque a API responde 202. Ela é medida pela
-aplicação na métrica `fraud.detection.latency`, visível no Grafana.
+Um detalhe que pega muita gente: o k6 não mostra o tempo até o alerta, porque a API responde
+202 e o resto acontece depois. Quem mede esse tempo é a própria aplicação, na métrica
+`fraud.detection.latency`, que aparece no Grafana.
 
 <br>
 
@@ -356,7 +351,7 @@ máquina é alta: a rodada estável saiu pior que a de `docker stop`, e rodadas 
 ## Estrutura do repositório
 
 ```text
-domain/                módulo do domínio (Java puro)
+domain/                módulo do domínio (Java puro, sem Spring)
 app/                   módulo da aplicação (adaptadores, configuração, Flyway)
 infra/kafka/           script de criação dos tópicos
 infra/nginx/           configuração do balanceador
