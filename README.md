@@ -145,6 +145,7 @@ curl -i -X POST http://localhost:8080/api/v1/transactions \
 | Health | http://localhost:8080/actuator/health |
 | Métricas Prometheus | http://localhost:8080/actuator/prometheus |
 | Grafana (`admin` / `admin`) | http://localhost:3000 |
+| Painel do motor no Grafana | http://localhost:3000/d/motor-fraude |
 | OTLP gRPC e HTTP | `localhost:4317` e `localhost:4318` |
 | Kafka | `localhost:9092` |
 | PostgreSQL (`fraude` / `fraude`) | `localhost:5432` |
@@ -354,6 +355,7 @@ máquina é alta: a rodada estável saiu pior que a de `docker stop`, e rodadas 
 domain/                módulo do domínio (Java puro, sem Spring)
 app/                   módulo da aplicação (adaptadores, configuração, Flyway)
 infra/kafka/           script de criação dos tópicos
+infra/grafana/         painel do motor, carregado junto com o Grafana
 infra/nginx/           configuração do balanceador
 infra/k6/              script de carga
 docs/                  imagens deste README e JSON Schemas dos eventos
