@@ -70,6 +70,9 @@ fraude:
     retry-max: 30s
     max-retries: 4
   dedup-ttl: PT2H
+  retention:
+    sent-outbox: P7D
+    alerts: P1825D
   state-max-window: PT1H
   rate-limit:
     ingestion:

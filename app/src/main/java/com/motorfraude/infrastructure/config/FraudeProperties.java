@@ -13,7 +13,11 @@ public record FraudeProperties(
         RateLimit rateLimit,
         Outbox outbox,
         Security security,
-        Consumer consumer) {
+        Consumer consumer,
+        Retention retention) {
+
+    public record Retention(Duration sentOutbox, Duration alerts) {
+    }
 
     public record Consumer(Duration retryInitial, Duration retryMax, int maxRetries) {
     }
