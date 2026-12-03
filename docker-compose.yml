@@ -7,7 +7,7 @@ services:
     image: apache/kafka:3.9.2
     container_name: mdf-kafka
     ports:
-      - "9092:9092"
+      - "127.0.0.1:9092:9092"
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
@@ -50,7 +50,7 @@ services:
     image: redis:7.4.12-alpine
     container_name: mdf-redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     command: ["redis-server", "--appendonly", "yes"]
     mem_limit: 512m
     volumes:
@@ -66,7 +66,7 @@ services:
     container_name: mdf-postgres
     mem_limit: 512m
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     environment:
       POSTGRES_DB: fraude
       POSTGRES_USER: ${POSTGRES_USER:-fraude}
@@ -85,9 +85,9 @@ services:
     mem_limit: 1280m
     container_name: mdf-otel-lgtm
     ports:
-      - "3000:3000"
-      - "4317:4317"
-      - "4318:4318"
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
     volumes:
       - ./infra/grafana/motor.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/motor.yaml:ro
       - ./infra/grafana/motor.json:/otel-lgtm/motor/motor.json:ro
@@ -107,9 +107,13 @@ services:
     stop_grace_period: 30s
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx${APP_HEAP:-256m}"
+      API_KEY_PIX_GATEWAY: ${API_KEY_PIX_GATEWAY:-dev-pix-key}
+      API_KEY_K6: ${API_KEY_K6:-dev-k6-key}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       REDIS_HOST: redis
       POSTGRES_HOST: postgres
+      POSTGRES_USER: ${POSTGRES_USER:-fraude}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fraude}
       OTLP_ENDPOINT: http://otel-lgtm:4318
       MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "0.1"
     depends_on:
