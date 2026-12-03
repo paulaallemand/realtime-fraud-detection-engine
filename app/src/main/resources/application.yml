@@ -105,9 +105,6 @@ resilience4j:
         automatic-transition-from-open-to-half-open-enabled: true
         register-health-indicator: true
     instances:
-      redis:
-        base-config: default
-        wait-duration-in-open-state: 5s
       push:
         base-config: default
       email:

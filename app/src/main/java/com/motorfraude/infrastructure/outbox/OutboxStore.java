@@ -18,6 +18,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
 import com.motorfraude.infrastructure.config.FraudeProperties;
+import com.motorfraude.infrastructure.metrics.FraudMetrics;
 
 @Component
 public class OutboxStore {
@@ -32,8 +33,11 @@ public class OutboxStore {
     private final KafkaTemplate<String, String> kafka;
     private final FraudeProperties props;
     private final Clock clock;
+    private final FraudMetrics metrics;
 
-    public OutboxStore(JdbcClient jdbc, KafkaTemplate<String, String> kafka, FraudeProperties props, Clock clock) {
+    public OutboxStore(JdbcClient jdbc, KafkaTemplate<String, String> kafka, FraudeProperties props, Clock clock,
+                       FraudMetrics metrics) {
+        this.metrics = metrics;
         this.jdbc = jdbc;
         this.kafka = kafka;
         this.props = props;
@@ -97,6 +101,7 @@ public class OutboxStore {
     private boolean deadLetter(Pending p) {
         try {
             kafka.send(props.topics().alertsDlq(), p.customerId(), p.payload()).get(5, TimeUnit.SECONDS);
+            metrics.deadLettered(props.topics().alertsDlq());
             return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

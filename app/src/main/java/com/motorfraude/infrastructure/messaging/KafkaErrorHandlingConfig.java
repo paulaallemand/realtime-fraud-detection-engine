@@ -19,6 +19,7 @@ import org.springframework.transaction.TransactionSystemException;
 import org.springframework.util.backoff.ExponentialBackOff;
 
 import com.motorfraude.infrastructure.config.FraudeProperties;
+import com.motorfraude.infrastructure.metrics.FraudMetrics;
 
 import tools.jackson.core.JacksonException;
 
@@ -28,7 +29,8 @@ public class KafkaErrorHandlingConfig {
     private static final Logger log = LoggerFactory.getLogger(KafkaErrorHandlingConfig.class);
 
     @Bean
-    CommonErrorHandler kafkaErrorHandler(KafkaTemplate<String, String> kafka, FraudeProperties props) {
+    CommonErrorHandler kafkaErrorHandler(KafkaTemplate<String, String> kafka, FraudeProperties props,
+                                         FraudMetrics metrics) {
         ConsumerRecordRecoverer recoverer = (record, ex) -> {
             log.error("mensagem desistida: topico={} offset={} motivo={}",
                     record.topic(), record.offset(), ex.getMessage());
@@ -36,6 +38,7 @@ public class KafkaErrorHandlingConfig {
                 try {
                     kafka.send(props.topics().transactionsDlq(), String.valueOf(record.key()),
                             String.valueOf(record.value())).get(10, TimeUnit.SECONDS);
+                    metrics.deadLettered(props.topics().transactionsDlq());
                 } catch (Exception e) {
                     throw new IllegalStateException("falha ao enviar para a DLQ", e);
                 }
